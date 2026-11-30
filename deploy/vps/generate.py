@@ -213,6 +213,18 @@ def render_caddyfile(clients):
                 f"    reverse_proxy @marketing_api app-{api_client}:8000",
                 "    @tenant_lookup path /api/mobile/v1/tenants/resolve",
                 f"    reverse_proxy @tenant_lookup app-{api_client}:8000",
+                # Applicants apply on the public /partners page (a static page that submits to
+                # /api/marketing/affiliate-applications, forwarded above). Approved affiliates
+                # reach their acceptance and statement pages from emails, so those are served
+                # here too: the administration host is never shown to an applicant or affiliate.
+                # Only these pages and the app's own CSS/JS/images are forwarded; every other
+                # path (and everything under /hq/) stays off this domain.
+                "    @affiliate_pages path /affiliates/statement "
+                "/affiliates/accept/* /affiliates/statement/*",
+                f"    reverse_proxy @affiliate_pages app-{api_client}:8000",
+                "    @app_assets path /static/css/* /static/js/* /static/icons/* "
+                "/static/images/* /static/favicon.svg",
+                f"    reverse_proxy @app_assets app-{api_client}:8000",
             ]
         lines += [
             "    import security_headers",

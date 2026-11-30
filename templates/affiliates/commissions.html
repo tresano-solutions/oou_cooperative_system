@@ -64,6 +64,7 @@
         <table class="table perm-table align-middle mb-0">
             <thead><tr><th>Affiliate</th><th>Code</th><th>Tier</th>
                 <th class="text-end">Own deals</th><th class="text-end">Team override</th>
+                <th class="text-end">On hold</th>
                 <th class="text-end">Balance</th></tr></thead>
             <tbody>
             {% for t in totals %}
@@ -74,10 +75,11 @@
                     {% else %}<span class="badge bg-light text-dark">Member</span>{% endif %}</td>
                 <td class="text-end">₦{{ "{:,.2f}".format(t.direct or 0) }}</td>
                 <td class="text-end">₦{{ "{:,.2f}".format(t.override_earned or 0) }}</td>
+                <td class="text-end {{ 'text-warning fw-semibold' if (t.held or 0) > 0 else 'text-muted' }}">₦{{ "{:,.2f}".format(t.held or 0) }}</td>
                 <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(t.balance or 0) }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="text-center text-muted py-4">
+            <tr><td colspan="7" class="text-center text-muted py-4">
                 No commission earned yet. It accrues when a cooperative pays a setup fee.</td></tr>
             {% endfor %}
             </tbody>
@@ -92,7 +94,7 @@
                 <th class="text-end">Amount</th></tr></thead>
             <tbody>
             {% for r in rows %}
-            <tr class="{{ 'table-light text-muted' if r.status == 'reversed' or r.amount < 0 }}">
+            <tr class="{{ 'table-light text-muted' if r.status in ('reversed', 'forfeited', 'cancelled') or r.amount < 0 }}">
                 <td class="small">{{ r.created_at|fmtdt('%d/%m/%Y') }}</td>
                 <td>{{ r.full_name }} <span class="font-monospace small text-muted">{{ r.code }}</span></td>
                 <td>{{ r.client_name or '—' }}</td>
@@ -103,6 +105,9 @@
                         {% if r.source_name %}<span class="small text-muted">on {{ r.source_name }}</span>{% endif %}
                     {% else %}<span class="badge bg-light text-dark">Own deal</span>{% endif %}
                     {% if r.status == 'reversed' %}<span class="badge bg-warning text-dark">Reversed</span>{% endif %}
+                    {% if r.status == 'held' %}<span class="badge bg-warning text-dark">On hold</span>{% endif %}
+                    {% if r.status == 'forfeited' %}<span class="badge bg-danger">Forfeited</span>{% endif %}
+                    {% if r.status == 'cancelled' %}<span class="badge bg-secondary">Cancelled</span>{% endif %}
                     {% if r.reversal_of %}<span class="badge bg-secondary">Clawback</span>{% endif %}
                 </td>
                 <td class="text-end">₦{{ "{:,.2f}".format(r.basis_amount or 0) }}</td>

@@ -350,7 +350,7 @@ def clients():
         SELECT c.*,
                (SELECT COUNT(*) FROM hq_invoices i WHERE i.client_id = c.id) AS invoice_count,
                (SELECT COALESCE(SUM(amount), 0) FROM hq_invoices i
-                 WHERE i.client_id = c.id AND i.status != 'void') AS billed_total,
+                 WHERE i.client_id = c.id AND i.status NOT IN ('void', 'refunded')) AS billed_total,
                (SELECT COALESCE(SUM(amount), 0) FROM hq_invoices i
                  WHERE i.client_id = c.id AND i.status = 'paid') AS paid_total
         FROM hq_clients c
@@ -605,7 +605,7 @@ def invoices():
     db = get_db()
     status = (request.args.get('status') or '').strip()
     where, params = '', []
-    if status in ('draft', 'sent', 'paid', 'void'):
+    if status in ('draft', 'sent', 'paid', 'void', 'refunded'):
         where = 'WHERE i.status = ?'
         params = [status]
     rows = db.execute(f'''
@@ -616,7 +616,7 @@ def invoices():
     ''', params).fetchall()
     totals = db.execute('''
         SELECT
-          COALESCE(SUM(CASE WHEN status != 'void' THEN amount END), 0) AS billed,
+          COALESCE(SUM(CASE WHEN status NOT IN ('void', 'refunded') THEN amount END), 0) AS billed,
           COALESCE(SUM(CASE WHEN status = 'paid' THEN amount END), 0) AS collected,
           COALESCE(SUM(CASE WHEN status IN ('draft','sent') THEN amount END), 0) AS outstanding
         FROM hq_invoices
@@ -959,6 +959,48 @@ def void_invoice(invoice_id):
     db.commit()
     flash('Invoice voided.', 'info')
     return redirect(url_for('hq_billing.invoice_detail', invoice_id=invoice_id))
+
+
+@hq_billing.route('/hq/invoices/<int:invoice_id>/refund', methods=['POST'])
+@hq_admin_required
+def refund_invoice(invoice_id):
+    """Record that a paid invoice was refunded to the client.
+
+    The invoice stays on file as 'refunded' (unlike delete, which erases it), so the
+    payment and its refund are both on record. Any affiliate commission the invoice
+    earned is clawed back with a compensating entry, as the appointment terms promise.
+    """
+    db = get_db()
+    inv = db.execute('SELECT * FROM hq_invoices WHERE id = ?', (invoice_id,)).fetchone()
+    if not inv:
+        abort(404)
+    back = redirect(url_for('hq_billing.invoice_detail', invoice_id=invoice_id))
+    if inv['status'] != 'paid':
+        flash('Only a paid invoice can be refunded.', 'warning')
+        return back
+    reason = (request.form.get('reason') or '').strip()
+    if len(reason) < 5:
+        flash('Say why it is being refunded; a few words is enough.', 'danger')
+        return back
+    reference = (request.form.get('reference') or '').strip()[:120]
+    changed = db.execute(
+        "UPDATE hq_invoices SET status = 'refunded', refunded_at = ?, refund_reason = ?, "
+        "refund_reference = ?, refunded_by = ? WHERE id = ? AND status = 'paid'",
+        (datetime.now(), reason[:500], reference, getattr(current_user, 'id', None), invoice_id)).rowcount
+    if changed != 1:
+        db.rollback()
+        flash('That invoice was already changed by someone else.', 'warning')
+        return back
+    _release_billed_users(db, inv)
+    clawed = _reverse_affiliate_commission(
+        db, invoice_id, f"invoice {inv['invoice_number']} refunded: {reason}")
+    audit(db, 'HQ_INVOICE_REFUNDED', 'hq_billing',
+          f"Invoice {inv['invoice_number']} refunded (NGN {_money(inv['amount'])}): {reason}")
+    db.commit()
+    taken = round(sum(float(r['amount'] or 0) for r in clawed), 2)
+    flash(f"Invoice {inv['invoice_number']} marked refunded."
+          + (f' Affiliate commission of NGN {_money(taken)} was reversed.' if clawed else ''), 'success')
+    return back
 
 
 @hq_billing.route('/hq/invoices/<int:invoice_id>/delete', methods=['POST'])

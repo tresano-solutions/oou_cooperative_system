@@ -154,6 +154,15 @@
                             <button class="btn btn-sm {{ 'btn-outline-success' if a.status == 'suspended' else 'btn-outline-warning' }}">
                                 {{ 'Restore' if a.status == 'suspended' else 'Suspend' }}</button>
                         </form>
+                        {% if a.status == 'suspended' %}
+                        <form method="post" action="{{ url_for('affiliates.set_team', aff_id=a.id) }}" class="mt-2"
+                              onsubmit="return confirm('Forfeit all commission held for {{ a.full_name }}? This cannot be undone.');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="forfeit">
+                            <input class="form-control form-control-sm mb-1" name="reason" required minlength="5" maxlength="300" placeholder="Reason for forfeiting held commission">
+                            <button class="btn btn-sm btn-outline-danger w-100">Forfeit held commission</button>
+                        </form>
+                        {% endif %}
                     </div>
                     {% endif %}
 

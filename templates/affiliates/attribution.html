@@ -94,6 +94,10 @@
                 {% endfor %}
             </td></tr>
             {% endif %}
+            {% for society, signal in r.flags %}
+            <tr><td colspan="8" class="small text-danger">
+                <i class="fas fa-exclamation-triangle"></i> Check {{ society }}: {{ signal }}.</td></tr>
+            {% endfor %}
             {% else %}
             <tr><td colspan="8" class="text-center text-muted py-4">
                 No active affiliates with introductions yet.</td></tr>

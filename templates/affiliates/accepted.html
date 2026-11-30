@@ -2,7 +2,12 @@
 {% block title %}Affiliate appointment{% endblock %}
 {% block content %}
 <div class="container" style="max-width:640px">
-    {% if closed %}
+    {% if expired %}
+    <div class="alert alert-warning">
+        <h5 class="mb-1">This link has expired</h5>
+        Acceptance links stop working after a short while. Please ask the CoopMS team to send your appointment letter again.
+    </div>
+    {% elif closed %}
     <div class="alert alert-warning">
         <h5 class="mb-1">This appointment is no longer open</h5>
         Its status is “{{ affiliate.status }}”. Please contact the CoopMS team.
@@ -21,5 +26,6 @@
             introduction is credited to you.</p>
     </div></div>
     {% endif %}
+    {% include 'affiliates/_support.html' %}
 </div>
 {% endblock %}

@@ -6,7 +6,7 @@
     <div class="row mb-3">
         <div class="col-md-7">
             <h2 class="mb-1"><i class="fas fa-file-invoice"></i> {{ inv.invoice_number }}</h2>
-            <span class="badge bg-{{ {'paid':'success','sent':'info','draft':'secondary','void':'dark'}.get(inv.status,'secondary') }}">{{ inv.status|title }}</span>
+            <span class="badge bg-{{ {'paid':'success','sent':'info','draft':'secondary','void':'dark','refunded':'warning'}.get(inv.status,'secondary') }}">{{ inv.status|title }}</span>
             <span class="text-muted ms-2">{{ inv.client_name }}</span>
         </div>
         <div class="col-md-5 text-end">
@@ -145,13 +145,33 @@
             </div></div>
             {% endif %}
 
+            {% if inv.status == 'paid' %}
+            <div class="card mb-3 border-warning"><div class="card-body">
+                <div class="fw-bold mb-1"><i class="fas fa-undo"></i> Record a refund</div>
+                <div class="small text-muted mb-2">Use this when the money went back to the client. The invoice stays on file as refunded, and any affiliate commission it earned is reversed.</div>
+                <form method="post" action="{{ url_for('hq_billing.refund_invoice', invoice_id=inv.id) }}"
+                      onsubmit="return confirm('Record that {{ inv.invoice_number }} was refunded? Affiliate commission on it will be reversed.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input class="form-control form-control-sm mb-2" name="reason" required minlength="5" maxlength="500" placeholder="Why is it being refunded?">
+                    <input class="form-control form-control-sm mb-2" name="reference" maxlength="120" placeholder="Refund reference (optional)">
+                    <button class="btn btn-warning btn-sm w-100">Record refund</button>
+                </form>
+            </div></div>
+            {% elif inv.status == 'refunded' %}
+            <div class="card mb-3 border-warning"><div class="card-body small">
+                <div class="fw-bold mb-1">Refunded {{ inv.refunded_at|string|truncate(16, True, '') }}</div>
+                <div>{{ inv.refund_reason }}</div>
+                {% if inv.refund_reference %}<div class="text-muted">Ref {{ inv.refund_reference }}</div>{% endif %}
+            </div></div>
+            {% endif %}
+
             <div class="card border-danger"><div class="card-body">
                 <form method="post" action="{{ url_for('hq_billing.delete_invoice', invoice_id=inv.id) }}"
                       onsubmit="return confirm('Permanently delete invoice {{ inv.invoice_number }}? This cannot be undone.{% if inv.status == 'paid' %} It is marked PAID — the payment record will be lost.{% endif %}');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-danger btn-sm w-100"><i class="fas fa-trash"></i> Delete invoice</button>
                 </form>
-                <div class="small text-muted mt-2">Removes the invoice entirely. Voiding keeps a record; deleting does not.</div>
+                <div class="small text-muted mt-2">Removes the invoice entirely. Voiding keeps a record; deleting does not.{% if inv.status == 'paid' %} If the client was refunded, use "Record a refund" above instead, so the payment stays on file.{% endif %}</div>
             </div></div>
         </div>
     </div>

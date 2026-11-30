@@ -38,7 +38,8 @@ class PublicSEOTests(unittest.TestCase):
     def test_sitemap_matches_unique_public_canonicals(self):
         urls = [e.text for e in ET.parse(LANDING / 'sitemap.xml').findall('.//{*}loc')]
         expected = []
-        for filename, route in [('index.html', '/'), ('app.html', '/app'), ('privacy.html', '/privacy')]:
+        for filename, route in [('index.html', '/'), ('app.html', '/app'), ('privacy.html', '/privacy'),
+                                ('partners.html', '/partners')]:
             metadata = Metadata((LANDING / filename).read_text(encoding='utf-8'))
             url = 'https://www.cooperativems.com' + route
             self.assertEqual(metadata.canonicals, [url])

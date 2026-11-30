@@ -13,7 +13,7 @@ All application code uses the same API:
 import os
 import re
 import secrets
-from datetime import datetime
+from datetime import datetime, timedelta
 from werkzeug.security import generate_password_hash
 
 # ── Backend detection ──────────────────────────────────────────────────────────
@@ -1334,6 +1334,11 @@ def init_db():
         )
     '''))
     _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_hq_invoices_client ON hq_invoices(client_id, status)')
+    # A paid invoice that is refunded keeps its record; only its status changes.
+    _add_col(db, 'hq_invoices', 'refunded_at', 'TIMESTAMP')
+    _add_col(db, 'hq_invoices', 'refund_reason', 'TEXT')
+    _add_col(db, 'hq_invoices', 'refund_reference', 'TEXT')
+    _add_col(db, 'hq_invoices', 'refunded_by', 'INTEGER')
 
     db.execute(_adapt('''
         CREATE TABLE IF NOT EXISTS hq_invoice_items (
@@ -1407,6 +1412,12 @@ def init_db():
     _add_col(db, 'affiliates', 'signature_name', 'TEXT')
     _add_col(db, 'affiliates', 'accepted_terms', 'TEXT')
     _add_col(db, 'affiliates', 'accepted_terms_version', 'TEXT')
+    # The acceptance link in the appointment letter stops working after a while;
+    # re-sending the letter issues a fresh link.
+    _add_col(db, 'affiliates', 'accept_token_expires_at', 'TIMESTAMP')
+    db.execute("UPDATE affiliates SET accept_token_expires_at = ? "
+               "WHERE status = 'approved' AND accept_token_expires_at IS NULL",
+               (datetime.now() + timedelta(days=14),))
     db.execute(_adapt('''CREATE TABLE IF NOT EXISTS affiliate_commission_jobs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         invoice_id INTEGER NOT NULL,
@@ -1453,6 +1464,11 @@ def init_db():
     _exec_ignore(db, 'CREATE UNIQUE INDEX IF NOT EXISTS uq_aff_comm_earned '
                      'ON affiliate_commissions(invoice_id, affiliate_id, role) '
                      "WHERE status = 'earned'")
+    # Commission earned while an affiliate is suspended is held, not paid; the
+    # same guard keeps a replayed callback from holding it twice.
+    _exec_ignore(db, 'CREATE UNIQUE INDEX IF NOT EXISTS uq_aff_comm_held '
+                     'ON affiliate_commissions(invoice_id, affiliate_id, role) '
+                     "WHERE status = 'held'")
 
     # Magic-link access to an affiliate's own statement. Affiliates are external
     # contractors who sign in rarely, and HQ also runs billing and tenant

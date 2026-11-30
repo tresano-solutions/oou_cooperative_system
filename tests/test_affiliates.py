@@ -44,7 +44,7 @@ class AffiliateTests(unittest.TestCase):
         # The tally now lives in the database so every worker shares it.
         with self.app.app_context():
             db = get_db()
-            db.execute("DELETE FROM throttle_hits WHERE bucket LIKE 'lead:%'")
+            db.execute("DELETE FROM throttle_hits WHERE bucket LIKE 'lead:%' OR bucket LIKE 'affiliate_%'")
             db.commit()
 
     def tearDown(self):
@@ -327,7 +327,7 @@ class AffiliateTests(unittest.TestCase):
 
         for i in range(4):
             r = self._apply(f'Recruit {i}', f'r{i}@example.test', referrer_code=climber['code'])
-            self._approve(r['id'], parent_id=boss['id'])
+            self._accept(self._approve(r['id'], parent_id=boss['id']))     # only accepted recruits count
         with self.app.app_context():
             db = get_db()
             self.assertEqual(recruit_count(db, climber['id']), 4)
@@ -342,7 +342,7 @@ class AffiliateTests(unittest.TestCase):
         self.assertEqual(c['tier'], 'member')
 
         fifth = self._apply('Recruit 5', 'r5@example.test', referrer_code=climber['code'])
-        self._approve(fifth['id'], parent_id=boss['id'])
+        self._accept(self._approve(fifth['id'], parent_id=boss['id']))
         self.client.post(f"/hq/affiliates/{climber['id']}/team",
                          data={'action': 'promote'}, follow_redirects=True)
         with self.app.app_context():

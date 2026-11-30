@@ -50,6 +50,20 @@
         </div></div></div>
     </div>
 
+    {% if referral_link and affiliate.status == 'active' %}
+    <div class="card mb-3"><div class="card-body">
+        <div class="small text-muted mb-1">Your referral link</div>
+        <input class="form-control font-monospace" readonly value="{{ referral_link }}" onclick="this.select()" aria-label="Your referral link">
+        <div class="form-text">Share this link. When a cooperative sends an enquiry through it, your code
+            <strong class="font-monospace">{{ affiliate.code }}</strong> is recorded for you. You can also give them the code to type on the form.</div>
+    </div></div>
+    {% endif %}
+    {% if held %}
+    <div class="alert alert-warning small">
+        <strong>₦{{ "{:,.2f}".format(held) }} is on hold</strong> while your appointment is suspended.
+        It is released if your standing is restored.
+    </div>
+    {% endif %}
     <div class="alert alert-light border small">
         You are paid on money the cooperative has actually paid, not on what has been invoiced.
         Where a setup fee is part paid, you earn that part now and the rest as it is collected —
@@ -148,5 +162,6 @@
         threshold, less withholding tax and any other statutory deduction. Payout runs are not
         live in the system yet — the CoopMS team will confirm each payment with you.
     </div>
+    {% include 'affiliates/_support.html' %}
 </div>
 {% endblock %}

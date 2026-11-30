@@ -9,27 +9,43 @@ Operator-only, like hq_billing: it lives on the HQ instance and is guarded by
 the same hq_admin_required, so it never appears in a tenant's duty catalogue.
 The two public routes (apply, accept appointment) are deliberately open.
 """
+import os
 import re
 import json
 import hashlib
+import logging
 import secrets
 from markupsafe import escape
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 
-from flask import (Blueprint, abort, flash, redirect, render_template, request,
+from flask import (Blueprint, abort, flash, jsonify, redirect, render_template, request,
                    url_for, current_app)
 from flask_login import current_user
 
 from database import get_db, last_insert_id
 from extensions import csrf
-from email_service import send_email
+from email_service import send_email, run_in_background
 from blueprints.marketing import marketing_hq_enabled
 from blueprints.hq_billing import (hq_admin_required, setup_paid, setup_charged,
                                    SETUP_ITEM_TYPE)
-from utils import audit, client_ip
+from utils import audit, client_ip, throttle
 
 affiliates_bp = Blueprint('affiliates', __name__)
+
+# How long the acceptance link in an appointment letter keeps working.
+APPOINTMENT_LINK_DAYS = 14
+APPLY_LIMIT, APPLY_WINDOW = 10, 60 * 60         # applications per connection per hour
+
+
+def _as_datetime(value):
+    """A timestamp as a datetime, whether the database handed back one or a string."""
+    if hasattr(value, 'year'):
+        return value
+    try:
+        return datetime.fromisoformat(str(value).replace('T', ' ').split('.')[0])
+    except ValueError:
+        return None
 
 TIER_MEMBER, TIER_LEAD = 'member', 'lead'
 
@@ -116,8 +132,29 @@ def recruit_count(db, affiliate_id):
     for a recruit who is later reassigned to another team.
     """
     return db.execute(
-        "SELECT COUNT(*) FROM affiliates WHERE recruited_by = ? AND status IN ('approved','active')",
+        "SELECT COUNT(*) FROM affiliates WHERE recruited_by = ? AND status = 'active'",
         (affiliate_id,)).fetchone()[0]
+
+
+def checked_team_lead(db, raw_id, member_id=None):
+    """Validate a team-lead choice from a form. Returns (lead_id or None, error or None).
+
+    No lead is allowed (a member may be unattached). Otherwise the lead must exist,
+    be an active team lead, and not be the member themselves, so the structure
+    stays two levels deep with no loops.
+    """
+    if raw_id in (None, ''):
+        return None, None
+    try:
+        lead_id = int(raw_id)
+    except (TypeError, ValueError):
+        return None, 'Choose a team lead from the list.'
+    if member_id is not None and lead_id == member_id:
+        return None, 'An affiliate cannot lead themselves.'
+    lead = db.execute('SELECT tier, status FROM affiliates WHERE id = ?', (lead_id,)).fetchone()
+    if not lead or lead['tier'] != TIER_LEAD or lead['status'] != STATUS_ACTIVE:
+        return None, 'A team can only be led by an active team lead.'
+    return lead_id, None
 
 
 def may_apply_for_promotion(db, affiliate):
@@ -180,33 +217,101 @@ def apply():
     if request.method == 'GET':
         return render_template('affiliates/apply.html')
 
-    full_name = (request.form.get('full_name') or '').strip()
-    email = (request.form.get('email') or '').strip().lower()
-    phone = (request.form.get('phone') or '').strip()
-    referrer_code = (request.form.get('referrer_code') or '').strip()
+    thanks = ('Thank you — your application has been received. Our compliance team will '
+              'review it and contact you to arrange an interview.')
+    if throttle(f'affiliate_apply:{client_ip()}', APPLY_LIMIT, APPLY_WINDOW):
+        flash('Too many applications from this connection. Please try again later.', 'warning')
+        return render_template('affiliates/apply.html'), 429
+    if (request.form.get('website') or '').strip():
+        # Only a script fills the hidden field. Reply as if it worked and keep nothing.
+        flash(thanks, 'success')
+        return redirect(url_for('affiliates.apply'))
+
+    full_name = (request.form.get('full_name') or '').strip()[:200]
+    email = (request.form.get('email') or '').strip().lower()[:200]
     if not full_name or not email or '@' not in email:
         flash('Please give your full name and a valid email address.', 'danger')
         return render_template('affiliates/apply.html'), 400
-    if db.execute('SELECT 1 FROM affiliates WHERE email = ?', (email,)).fetchone():
-        flash('There is already an application under that email address. '
-              'We will be in touch.', 'info')
-        return redirect(url_for('affiliates.apply'))
+    record_application(db, full_name, email, request.form.get('phone'),
+                       request.form.get('referrer_code'), request.form.get('about'))
+    flash(thanks, 'success')
+    return redirect(url_for('affiliates.apply'))
 
+
+# What an applicant can say they do, shown on the public partner page. Only these
+# values are kept; anything else is ignored.
+APPLICANT_ROLES = (
+    'Cooperative consultant or trainer',
+    'Auditor or accountant',
+    'Federation or union officer',
+    'Cooperative officer or member',
+    'HR, payroll or finance professional',
+    'Other',
+)
+
+
+def record_application(db, full_name, email, phone='', referrer_code='', about='', role=''):
+    """Store one application and report whether it was new.
+
+    Nothing here grants membership: compliance reviews and interviews every applicant,
+    and only an accepted appointment activates them. An email that has already applied
+    is not stored twice, and the caller must reply exactly as for a new one so a form
+    cannot be used to find out who has applied.
+    """
+    email = (email or '').strip().lower()[:200]
+    if db.execute('SELECT 1 FROM affiliates WHERE email = ?', (email,)).fetchone():
+        return 'duplicate'
+    referrer_code = (referrer_code or '').strip()[:60]
     recruiter = resolve_code(db, referrer_code) if referrer_code else None
+    about = (about or '').strip()[:2000]
+    if role in APPLICANT_ROLES:
+        about = (f'Describes themselves as: {role}. ' + about).strip()
     db.execute(
         'INSERT INTO affiliates (full_name, email, phone, tier, status, recruited_by, '
         ' parent_id, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        (full_name, email, phone, TIER_MEMBER, STATUS_APPLIED,
+        ((full_name or '').strip()[:200], email, (phone or '').strip()[:40], TIER_MEMBER, STATUS_APPLIED,
          recruiter['id'] if recruiter else None,
          # A member's recruit joins that member's own team lead until the
          # recruiter is promoted and forms a team of their own.
          (recruiter['id'] if recruiter and recruiter['tier'] == TIER_LEAD
           else (recruiter['parent_id'] if recruiter else None)),
-         (request.form.get('about') or '').strip()))
+         about))
+    new_id = last_insert_id(db)
     db.commit()
-    flash('Thank you — your application has been received. Our compliance team will '
-          'review it and contact you to arrange an interview.', 'success')
-    return redirect(url_for('affiliates.apply'))
+    try:
+        notify_application(db, new_id)
+    except Exception:                                   # never let a mail problem lose an application
+        log.exception('Could not send the application notifications for affiliate %s', new_id)
+    return 'created'
+
+
+@affiliates_bp.route('/api/marketing/affiliate-applications', methods=['POST'])
+@public_route
+@csrf.exempt
+def apply_api():
+    """The partner page on the public site submits here (JSON, like the demo form).
+
+    Answers are deliberately uniform: success looks the same for a new and a repeat
+    email, a hidden field quietly absorbs scripts, and a connection that applies too
+    often is turned away.
+    """
+    db = get_db()
+    data = request.get_json(silent=True) or request.form.to_dict()
+    thanks = ('Thank you. Your application has been received. Our team will review it '
+              'and contact you to arrange an interview.')
+    if throttle(f'affiliate_apply:{client_ip()}', APPLY_LIMIT, APPLY_WINDOW):
+        return jsonify(ok=False, error='Too many applications from this connection. Please try again later.'), 429
+    if str(data.get('company_website') or data.get('website') or '').strip():
+        return jsonify(ok=True, message=thanks)          # a script filled the hidden field; keep nothing
+    full_name = str(data.get('full_name') or '').strip()[:200]
+    email = str(data.get('email') or '').strip().lower()[:200]
+    if not full_name or not email or '@' not in email or '.' not in email.split('@')[-1]:
+        return jsonify(ok=False, error='Please give your full name and a valid email address.'), 400
+    if not data.get('consent_accepted'):
+        return jsonify(ok=False, error='Please tick the box to let us contact you about your application.'), 400
+    record_application(db, full_name, email, str(data.get('phone') or ''), str(data.get('referrer_code') or ''),
+                       str(data.get('about') or ''), str(data.get('role') or ''))
+    return jsonify(ok=True, message=thanks)
 
 
 # ── Public: accept the appointment ───────────────────────────────────────────
@@ -227,6 +332,10 @@ def accept_appointment(token):
         flash('This appointment is no longer open for acceptance.', 'warning')
         return render_template('affiliates/accepted.html', affiliate=aff, already=False,
                                closed=True)
+    expires = _as_datetime(aff['accept_token_expires_at']) if aff['accept_token_expires_at'] else None
+    if expires and expires < datetime.now():
+        return render_template('affiliates/accepted.html', affiliate=aff, already=False,
+                               expired=True), 410
 
     snapshot = json.dumps(MOU_TERMS, ensure_ascii=False)
     version = hashlib.sha256(snapshot.encode('utf-8')).hexdigest()
@@ -255,6 +364,10 @@ def accept_appointment(token):
     audit(db, 'AFFILIATE_ACCEPTED', 'affiliates',
           f"Affiliate {aff['id']} accepted terms {version}")
     db.commit()
+    try:
+        notify_accepted(db, aff['id'])
+    except Exception:
+        log.exception('Could not send the acceptance notifications for affiliate %s', aff['id'])
     aff = db.execute('SELECT * FROM affiliates WHERE id = ?', (aff['id'],)).fetchone()
     return render_template('affiliates/accepted.html', affiliate=aff, already=False)
 
@@ -262,8 +375,158 @@ def accept_appointment(token):
 # ── Appointment letter ───────────────────────────────────────────────────────
 
 def _base_url():
+    """Where affiliates are sent from emails: the public marketing site, never the
+    private administration host. The site forwards the affiliate pages to this app."""
+    from blueprints.marketing import _public_site_url
+    return _public_site_url()
+
+
+def _public_site():
+    from blueprints.marketing import _public_site_url
+    return _public_site_url()
+
+
+# ── Notifications ────────────────────────────────────────────────────────────
+# Who is told what, and when:
+#   applicant applies ........ the applicant (we got it, what happens next) and HQ (review needed)
+#   HQ approves .............. the applicant (appointment letter, below)
+#   HQ declines .............. the applicant (a short, neutral note)
+#   affiliate accepts ........ the affiliate (welcome, code, link) and HQ (now active)
+# Mail is sent off the request thread; a mail problem is logged and never stops the action.
+
+log = logging.getLogger(__name__)
+
+
+def support_email():
+    """Where affiliates are told to write for help."""
+    return (os.environ.get('MARKETING_SUPPORT_EMAIL') or 'hello@cooperativems.com').strip()
+
+
+def support_whatsapp_url(topic='the CoopMS partner programme'):
+    """A WhatsApp chat link with the question started for them, or '' if no number is set.
+
+    The number is MARKETING_SUPPORT_WHATSAPP (digits with the country code, no plus). It defaults
+    to the onboarding line already shown on the public site.
+    """
+    from urllib.parse import quote
+    number = re.sub(r'\D', '', os.environ.get('MARKETING_SUPPORT_WHATSAPP') or '2348071090281')
+    if not number:
+        return ''
+    return f'https://wa.me/{number}?text=' + quote(f'Hello, I have a question about {topic}.')
+
+
+@affiliates_bp.app_context_processor
+def _affiliate_template_context():
+    return {'affiliate_support_email': support_email(), 'affiliate_support_whatsapp': support_whatsapp_url()}
+
+
+def _deliver(to, subject, html):
+    """Send one email without making anyone wait for it."""
+    if not to:
+        return
+
+    def _go(address, subject_line, body):
+        try:
+            send_email(address, subject_line, body)
+        except Exception as exc:                       # pragma: no cover - network
+            log.warning('Affiliate email to %s failed: %s', address, exc)
+
+    run_in_background(_go, to, subject, html)
+
+
+def _alert_hq(db, subject, html):
+    """Tell whoever receives HQ alerts (the same people who get demo-request alerts)."""
+    from blueprints.marketing import _notification_recipients
+    for address in _notification_recipients(db):
+        _deliver(address, subject, html)
+
+
+def _hq_register_url():
     from blueprints.marketing import _hq_base_url
-    return _hq_base_url()
+    return f"{_hq_base_url()}{url_for('affiliates.register')}"
+
+
+def _button(url, label):
+    return (f'<p style="margin:22px 0"><a href="{escape(url)}" style="background:#082b66;color:#fff;'
+            f'padding:12px 20px;border-radius:6px;text-decoration:none;display:inline-block">{escape(label)}</a></p>')
+
+
+def notify_application(db, affiliate_id):
+    """A new application: confirm it to the applicant and ask HQ to review it."""
+    aff = db.execute('SELECT * FROM affiliates WHERE id = ?', (affiliate_id,)).fetchone()
+    if not aff:
+        return
+    name = escape(aff['full_name'])
+    _deliver(aff['email'], 'We received your CoopMS partner application', f"""
+      <p>Hello {name},</p>
+      <p>Thank you for applying to become a CoopMS partner. We have received your application.</p>
+      <p><strong>What happens next</strong></p>
+      <ol>
+        <li>Our team reviews your application.</li>
+        <li>We contact you to arrange a short interview.</li>
+        <li>If you are approved, you receive an appointment letter with your partner code and the
+            terms. You join the programme once you accept them.</li>
+      </ol>
+      <p>There is no fee at any stage. If you have a question, <a href="{escape(support_whatsapp_url())}">message us
+         on WhatsApp</a> or write to <a href="mailto:{escape(support_email())}">{escape(support_email())}</a>.</p>
+      <p>Regards,<br><strong>The CoopMS Team</strong></p>""")
+
+    recruiter = (db.execute('SELECT full_name, code FROM affiliates WHERE id = ?', (aff['recruited_by'],)).fetchone()
+                 if aff['recruited_by'] else None)
+    _alert_hq(db, f"Affiliate application to review: {aff['full_name']}", f"""
+      <h2>New partner application</h2>
+      <p>Someone has applied to join the CoopMS affiliate programme. <strong>Approval is required</strong>
+         before a partner code can be issued.</p>
+      <table cellpadding="6" cellspacing="0" style="border-collapse:collapse;">
+        <tr><td><strong>Name</strong></td><td>{name}</td></tr>
+        <tr><td><strong>Email</strong></td><td>{escape(aff['email'])}</td></tr>
+        <tr><td><strong>Phone</strong></td><td>{escape(aff['phone'] or '')}</td></tr>
+        <tr><td><strong>Referred by</strong></td><td>{escape(recruiter['full_name'] + ' (' + recruiter['code'] + ')') if recruiter else 'Nobody recorded'}</td></tr>
+      </table>
+      <p><strong>About them</strong><br>{escape(aff['notes'] or 'Nothing written.')}</p>
+      <p><strong>Next:</strong> review the application, arrange the interview, then approve or decline it.</p>
+      {_button(_hq_register_url(), 'Review in HQ')}""")
+
+
+def notify_declined(aff):
+    """A short, neutral note. No reason is given by email; the team can follow up in person."""
+    _deliver(aff['email'], 'Update on your CoopMS partner application', f"""
+      <p>Hello {escape(aff['full_name'])},</p>
+      <p>Thank you for your interest in becoming a CoopMS partner and for the time you took to apply.
+         After review, we are not able to take your application forward at this time.</p>
+      <p>If you would like to talk about it, write to
+         <a href="mailto:{escape(support_email())}">{escape(support_email())}</a>.</p>
+      <p>Regards,<br><strong>The CoopMS Team</strong></p>""")
+
+
+def notify_accepted(db, affiliate_id):
+    """The affiliate accepted: welcome them, and let HQ know they are now active."""
+    aff = db.execute('SELECT * FROM affiliates WHERE id = ?', (affiliate_id,)).fetchone()
+    if not aff:
+        return
+    lead = (db.execute('SELECT full_name FROM affiliates WHERE id = ?', (aff['parent_id'],)).fetchone()
+            if aff['parent_id'] else None)
+    guide = (f"Your team lead is <strong>{escape(lead['full_name'])}</strong>, who will walk you through how the "
+             'programme works.' if lead else 'The CoopMS partner team will walk you through how the programme works.')
+    statement_url = f"{_base_url()}{url_for('affiliates.request_statement')}"
+    _deliver(aff['email'], 'Welcome to the CoopMS partner programme', f"""
+      <p>Dear {escape(aff['full_name'])},</p>
+      <p>Welcome aboard. You have accepted your appointment and are now part of the CoopMS partner programme.</p>
+      <p style="font-size:18px">Your partner code is
+         <strong style="font-family:monospace">{escape(aff['code'] or '')}</strong></p>
+      <p>Quote it on every cooperative enquiry you bring in, or share your personal link:<br>
+         <a href="{escape(_public_site())}/?ref={escape(aff['code'] or '')}">{escape(_public_site())}/?ref={escape(aff['code'] or '')}</a></p>
+      <p>{guide}</p>
+      <p>You can follow your introductions at any time on your private statement. No password is needed:
+         we email you a fresh link whenever you ask.</p>
+      {_button(statement_url, 'Open my statement')}
+      <p style="color:#475569;font-size:13px">Questions? <a href="{escape(support_whatsapp_url())}">Message us on
+         WhatsApp</a> or write to <a href="mailto:{escape(support_email())}">{escape(support_email())}</a>.</p>""")
+    _alert_hq(db, f"Affiliate accepted their appointment: {aff['full_name']}", f"""
+      <h2>New active partner</h2>
+      <p><strong>{escape(aff['full_name'])}</strong> ({escape(aff['email'])}) accepted their appointment and is now
+         active with the code <strong style="font-family:monospace">{escape(aff['code'] or '')}</strong>.</p>
+      {_button(_hq_register_url(), 'Open the affiliate register')}""")
 
 
 def _send_appointment(db, aff):
@@ -354,7 +617,11 @@ def review(aff_id):
                     datetime.now(), aff_id))
         audit(db, 'AFFILIATE_DECLINED', 'affiliates', f"{aff['full_name']}: {reason}")
         db.commit()
-        flash(f"{aff['full_name']} declined.", 'info')
+        try:
+            notify_declined(aff)
+        except Exception:
+            log.exception('Could not send the decline notice for affiliate %s', aff_id)
+        flash(f"{aff['full_name']} declined; they have been sent a short note.", 'info')
         return redirect(url_for('affiliates.register'))
 
     if action != 'approve':
@@ -365,15 +632,20 @@ def review(aff_id):
         return redirect(url_for('affiliates.register'))
 
     tier = TIER_LEAD if (request.form.get('tier') or '') == TIER_LEAD else TIER_MEMBER
-    parent_id = request.form.get('parent_id') or None
-    if tier == TIER_LEAD:
-        parent_id = None                     # a lead sits at the top of their own team
+    parent_id = None
+    if tier == TIER_MEMBER:
+        parent_id, problem = checked_team_lead(db, request.form.get('parent_id'), aff_id)
+        if problem:
+            flash(problem, 'danger')
+            return redirect(url_for('affiliates.register'))
+    # (a lead sits at the top of their own team, so parent_id stays empty for them)
     code = aff['code'] or generate_code(db, aff['full_name'], tier)
-    token = aff['accept_token'] or secrets.token_urlsafe(24)
+    token = secrets.token_urlsafe(24)
     db.execute('UPDATE affiliates SET status = ?, tier = ?, parent_id = ?, code = ?, '
-               'accept_token = ?, approved_at = ?, reviewed_at = ?, reviewed_by = ?, '
-               'updated_at = ? WHERE id = ?',
-               (STATUS_APPROVED, tier, parent_id, code, token, datetime.now(),
+               'accept_token = ?, accept_token_expires_at = ?, approved_at = ?, reviewed_at = ?, '
+               'reviewed_by = ?, updated_at = ? WHERE id = ?',
+               (STATUS_APPROVED, tier, parent_id, code, token,
+                datetime.now() + timedelta(days=APPOINTMENT_LINK_DAYS), datetime.now(),
                 datetime.now(), current_user.id, datetime.now(), aff_id))
     db.commit()
     aff = db.execute('SELECT * FROM affiliates WHERE id = ?', (aff_id,)).fetchone()
@@ -396,6 +668,13 @@ def resend_appointment(aff_id):
     if not aff or aff['status'] != STATUS_APPROVED:
         flash('Only an approved affiliate who has not yet accepted can be re-sent.', 'warning')
         return redirect(url_for('affiliates.register'))
+    # A re-sent letter carries a new link; the old one stops working.
+    db.execute('UPDATE affiliates SET accept_token = ?, accept_token_expires_at = ?, updated_at = ? '
+               'WHERE id = ?',
+               (secrets.token_urlsafe(24), datetime.now() + timedelta(days=APPOINTMENT_LINK_DAYS),
+                datetime.now(), aff_id))
+    db.commit()
+    aff = db.execute('SELECT * FROM affiliates WHERE id = ?', (aff_id,)).fetchone()
     ok = _send_appointment(db, aff)
     audit(db, 'AFFILIATE_LETTER_RESENT', 'affiliates', aff['full_name'])
     db.commit()
@@ -420,42 +699,78 @@ def set_team(aff_id):
             flash('They have not accepted their appointment, so there is nothing to restore.',
                   'warning')
             return redirect(url_for('affiliates.register'))
+        if action == 'suspend' and aff['status'] != STATUS_ACTIVE:
+            flash('Only an active affiliate can be suspended.', 'warning')
+            return redirect(url_for('affiliates.register'))
+        if action == 'restore' and aff['status'] != STATUS_SUSPENDED:
+            flash('Only a suspended affiliate can be restored.', 'warning')
+            return redirect(url_for('affiliates.register'))
         db.execute('UPDATE affiliates SET status = ?, updated_at = ? WHERE id = ?',
                    (new_status, datetime.now(), aff_id))
-        audit(db, 'AFFILIATE_STATUS', 'affiliates', f"{aff['full_name']} -> {new_status}")
+        released = release_held(db, aff_id) if action == 'restore' else 0
+        audit(db, 'AFFILIATE_STATUS', 'affiliates',
+              f"{aff['full_name']} -> {new_status}" + (f"; {released} held earning(s) released" if released else ''))
         db.commit()
-        flash(f"{aff['full_name']} {'suspended' if action == 'suspend' else 'restored'}.", 'info')
+        if action == 'suspend':
+            flash(f"{aff['full_name']} suspended. Commission earned from now on is held, not paid.", 'info')
+        else:
+            flash(f"{aff['full_name']} restored." + (f' {released} held earning(s) released.' if released else ''),
+                  'info')
+        return redirect(url_for('affiliates.register'))
+
+    if action == 'forfeit':
+        # The terms say misconduct ends the appointment and forfeits unpaid commission.
+        reason = (request.form.get('reason') or '').strip()
+        if aff['status'] != STATUS_SUSPENDED:
+            flash('Suspend the affiliate first; only a suspended affiliate has commission on hold.', 'warning')
+            return redirect(url_for('affiliates.register'))
+        if len(reason) < 5:
+            flash('Say why the held commission is being forfeited.', 'danger')
+            return redirect(url_for('affiliates.register'))
+        gone = forfeit_held(db, aff_id, reason[:300])
+        audit(db, 'AFFILIATE_FORFEIT', 'affiliates',
+              f"{aff['full_name']}: {gone} held earning(s) forfeited. {reason[:300]}")
+        db.commit()
+        flash(f'{gone} held earning(s) forfeited.', 'info')
         return redirect(url_for('affiliates.register'))
 
     if action == 'promote':
         if aff['tier'] == TIER_LEAD:
             flash('Already a team lead.', 'info')
             return redirect(url_for('affiliates.register'))
+        if aff['status'] != STATUS_ACTIVE:
+            flash('Only an active affiliate can be promoted.', 'warning')
+            return redirect(url_for('affiliates.register'))
         n = recruit_count(db, aff['id'])
-        if n < PROMOTION_THRESHOLD and not request.form.get('force'):
-            flash(f"{aff['full_name']} has introduced {n} affiliate(s); "
+        forced = n < PROMOTION_THRESHOLD
+        if forced and not request.form.get('force'):
+            flash(f"{aff['full_name']} has introduced {n} active affiliate(s); "
                   f"{PROMOTION_THRESHOLD} are needed. Tick override to promote anyway.",
                   'warning')
             return redirect(url_for('affiliates.register'))
-        # They leave their old lead, and the people they introduced follow them
-        # into the new team.
+        # They leave their old lead, and the members they introduced follow them
+        # into the new team. (Other team leads they introduced keep their own teams.)
         db.execute('UPDATE affiliates SET tier = ?, parent_id = NULL, promoted_at = ?, '
                    'updated_at = ? WHERE id = ?',
                    (TIER_LEAD, datetime.now(), datetime.now(), aff_id))
-        moved = db.execute('SELECT COUNT(*) FROM affiliates WHERE recruited_by = ?',
+        moved = db.execute("SELECT COUNT(*) FROM affiliates WHERE recruited_by = ? AND tier = 'member'",
                            (aff_id,)).fetchone()[0]
-        db.execute('UPDATE affiliates SET parent_id = ?, updated_at = ? WHERE recruited_by = ?',
+        db.execute("UPDATE affiliates SET parent_id = ?, updated_at = ? WHERE recruited_by = ? AND tier = 'member'",
                    (aff_id, datetime.now(), aff_id))
         audit(db, 'AFFILIATE_PROMOTED', 'affiliates',
-              f"{aff['full_name']} promoted to team lead; {moved} recruit(s) moved across")
+              f"{aff['full_name']} promoted to team lead; {moved} recruit(s) moved across"
+              + (f' (threshold overridden: {n} of {PROMOTION_THRESHOLD})' if forced else ''))
         db.commit()
         flash(f"{aff['full_name']} is now a team lead. {moved} recruit(s) moved into their team.",
               'success')
         return redirect(url_for('affiliates.register'))
 
-    parent_id = request.form.get('parent_id') or None
-    if parent_id and int(parent_id) == aff_id:
-        flash('An affiliate cannot lead themselves.', 'danger')
+    if aff['tier'] == TIER_LEAD:
+        flash('A team lead sits at the top of their own team and cannot be placed under another.', 'warning')
+        return redirect(url_for('affiliates.register'))
+    parent_id, problem = checked_team_lead(db, request.form.get('parent_id'), aff_id)
+    if problem:
+        flash(problem, 'danger')
         return redirect(url_for('affiliates.register'))
     db.execute('UPDATE affiliates SET parent_id = ?, updated_at = ? WHERE id = ?',
                (parent_id, datetime.now(), aff_id))
@@ -503,6 +818,56 @@ def link_lead_to_client(db, lead_id, client_id):
     return lead['affiliate_id']
 
 
+def commission_locked(db, client_id):
+    """True once live commission (earned or held) exists on this cooperative.
+
+    From then on the introducer must not change: moving the credit mid-deal would
+    send later instalments to someone else. Refunding the payment reverses the
+    commission, which unlocks it again.
+    """
+    return bool(db.execute(
+        "SELECT 1 FROM affiliate_commissions WHERE client_id = ? AND status IN ('earned', 'held') LIMIT 1",
+        (client_id,)).fetchone())
+
+
+def _phone_tail(value):
+    digits = re.sub(r'\D', '', value or '')
+    return digits[-10:] if len(digits) >= 7 else ''
+
+
+def self_referral_signals(affiliate, lead=None, client=None):
+    """Reasons to suspect an affiliate is crediting themselves, as plain sentences.
+
+    A signal is a prompt to look, not a verdict: the operator decides.
+    """
+    signals = []
+    a_email = (affiliate['email'] or '').strip().lower()
+    a_phone = _phone_tail(affiliate['phone'])
+    if lead is not None:
+        if a_email and a_email == (lead['email'] or '').strip().lower():
+            signals.append('the enquiry used the affiliate\'s own email address')
+        if a_phone and a_phone == _phone_tail(lead['phone']):
+            signals.append('the enquiry used the affiliate\'s own phone number')
+    if client is not None:
+        if a_email and a_email == (client['billing_email'] or '').strip().lower():
+            signals.append('the cooperative\'s billing email is the affiliate\'s own')
+        if a_phone and a_phone == _phone_tail(client['phone']):
+            signals.append('the cooperative\'s phone is the affiliate\'s own')
+    return signals
+
+
+def attribution_flags(db, affiliate):
+    """Self-referral signals across everything credited to one affiliate."""
+    flags = []
+    for lead in db.execute('SELECT * FROM marketing_leads WHERE affiliate_id = ?',
+                           (affiliate['id'],)).fetchall():
+        client = (db.execute('SELECT * FROM hq_clients WHERE id = ?', (lead['client_id'],)).fetchone()
+                  if lead['client_id'] else None)
+        for signal in self_referral_signals(affiliate, lead, client):
+            flags.append((lead['society_name'], signal))
+    return flags
+
+
 def attribution_rows(db):
     """Per-affiliate introductions and what they turned into.
 
@@ -529,6 +894,7 @@ def attribution_rows(db):
             'setup_charged': round(charged, 2),
             'setup_paid': round(paid, 2),
             'outstanding': round(charged - paid, 2),
+            'flags': attribution_flags(db, aff),
         })
     return rows
 
@@ -596,6 +962,11 @@ def link_client(client_id):
     client = db.execute('SELECT * FROM hq_clients WHERE id = ?', (client_id,)).fetchone()
     if not client:
         abort(404)
+    if commission_locked(db, client_id):
+        flash(f"Commission has already been earned on {client['name']}, so who introduced it "
+              'cannot be changed. If the payment was refunded, record the refund first; that '
+              'reverses the commission and unlocks this.', 'warning')
+        return redirect(url_for('affiliates.attribution'))
     lead_id = request.form.get('lead_id')
     if not lead_id:
         db.execute('UPDATE hq_clients SET lead_id = NULL, affiliate_id = NULL, '
@@ -604,13 +975,25 @@ def link_client(client_id):
         db.commit()
         flash(f"Attribution cleared for {client['name']}.", 'info')
         return redirect(url_for('affiliates.attribution'))
-    aff_id = link_lead_to_client(db, int(lead_id), client_id)
+    try:
+        lead_number = int(lead_id)
+    except (TypeError, ValueError):
+        flash('Choose an enquiry from the list.', 'danger')
+        return redirect(url_for('affiliates.attribution'))
+    aff_id = link_lead_to_client(db, lead_number, client_id)
     audit(db, 'CLIENT_LINKED_TO_LEAD', 'affiliates',
           f"{client['name']} linked to lead #{lead_id}")
     db.commit()
     flash(f"{client['name']} linked." + ('' if aff_id else
           ' That enquiry has no affiliate code, so nothing is credited.'),
           'success' if aff_id else 'warning')
+    if aff_id:
+        credited = db.execute('SELECT * FROM affiliates WHERE id = ?', (aff_id,)).fetchone()
+        lead = db.execute('SELECT * FROM marketing_leads WHERE id = ?', (lead_number,)).fetchone()
+        fresh = db.execute('SELECT * FROM hq_clients WHERE id = ?', (client_id,)).fetchone()
+        signals = self_referral_signals(credited, lead, fresh) if credited and lead else []
+        if signals:
+            flash(f"Check this one before any commission is paid: {'; '.join(signals)}.", 'warning')
     return redirect(url_for('affiliates.attribution'))
 
 
@@ -634,6 +1017,14 @@ STATUS_REVERSED = 'reversed'
 # is not itself a reversed earning, and because the uniqueness guard on earned
 # rows must not see it.
 STATUS_CLAWBACK = 'clawback'
+# Earned while the affiliate is suspended. Not owed: it is released if they are
+# restored, or forfeited if the appointment ends for misconduct (see the terms).
+STATUS_HELD = 'held'
+STATUS_FORFEITED = 'forfeited'
+# Rows that make up what an affiliate is owed. A reversed earning and its
+# clawback cancel out; held and forfeited rows are never part of the balance.
+COUNTED_STATUSES = (STATUS_EARNED, STATUS_REVERSED, STATUS_CLAWBACK)
+_COUNTED_SQL = "('earned', 'reversed', 'clawback')"
 
 
 def commission_rates(db):
@@ -726,21 +1117,43 @@ def accrue_for_invoice(db, invoice_id, created_by=None, plan=None):
         basis = item['basis']
         existing = db.execute(
             'SELECT 1 FROM affiliate_commissions WHERE invoice_id = ? AND affiliate_id = ? '
-            "AND role = ? AND status = 'earned'", (invoice_id, aff_id, role)).fetchone()
+            "AND role = ? AND status IN ('earned', 'held')", (invoice_id, aff_id, role)).fetchone()
         if existing:
             continue
         amount = round(basis * rate / 100.0, 2)
         if amount <= 0:
             continue
+        # A suspended affiliate's commission is held until their standing is settled.
+        standing = db.execute('SELECT status FROM affiliates WHERE id = ?', (aff_id,)).fetchone()
+        held = bool(standing) and standing['status'] == STATUS_SUSPENDED
+        note = f"{rate:g}% of setup fee collected on {item['invoice_number']}"
+        if held:
+            note += ' (held while suspended)'
         db.execute(
             'INSERT INTO affiliate_commissions (affiliate_id, client_id, invoice_id, '
             ' source_affiliate_id, role, basis_amount, rate, amount, status, note, created_by) '
             'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             (aff_id, item['client_id'], invoice_id, source_id, role, basis, rate, amount,
-             STATUS_EARNED,
-             f"{rate:g}% of setup fee collected on {item['invoice_number']}", created_by))
-        written.append({'affiliate_id': aff_id, 'role': role, 'rate': rate, 'amount': amount})
+             STATUS_HELD if held else STATUS_EARNED, note, created_by))
+        written.append({'affiliate_id': aff_id, 'role': role, 'rate': rate, 'amount': amount,
+                        'status': STATUS_HELD if held else STATUS_EARNED})
     return written
+
+
+def release_held(db, affiliate_id):
+    """Turn a restored affiliate's held commission into earned commission."""
+    return db.execute(
+        "UPDATE affiliate_commissions SET status = 'earned', "
+        "note = COALESCE(note, '') || ' (released when restored)' "
+        "WHERE affiliate_id = ? AND status = 'held'", (affiliate_id,)).rowcount
+
+
+def forfeit_held(db, affiliate_id, reason):
+    """Give up a suspended affiliate's held commission, as the terms provide for misconduct."""
+    return db.execute(
+        "UPDATE affiliate_commissions SET status = 'forfeited', reversed_at = ?, "
+        "note = COALESCE(note, '') || ' (forfeited: ' || ? || ')' "
+        "WHERE affiliate_id = ? AND status = 'held'", (datetime.now(), reason, affiliate_id)).rowcount
 
 
 def reverse_for_invoice(db, invoice_id, reason='', created_by=None):
@@ -751,10 +1164,18 @@ def reverse_for_invoice(db, invoice_id, reason='', created_by=None):
     what was taken back and why, instead of the earning silently vanishing.
     """
     rows = db.execute(
-        "SELECT * FROM affiliate_commissions WHERE invoice_id = ? AND status = 'earned'",
+        "SELECT * FROM affiliate_commissions WHERE invoice_id = ? AND status IN ('earned', 'held')",
         (invoice_id,)).fetchall()
     reversed_rows = []
     for r in rows:
+        if r['status'] == STATUS_HELD:
+            # Never counted as owed, so there is nothing to claw back: just close it.
+            # 'cancelled', not 'reversed': a reversed row only nets to zero against its clawback.
+            db.execute("UPDATE affiliate_commissions SET status = 'cancelled', reversed_at = ?, "
+                       "note = COALESCE(note, '') || ' (cancelled while held: ' || ? || ')' WHERE id = ?",
+                       (datetime.now(), reason or 'reversed', r['id']))
+            reversed_rows.append(r)
+            continue
         db.execute(
             'INSERT INTO affiliate_commissions (affiliate_id, client_id, invoice_id, '
             ' source_affiliate_id, role, basis_amount, rate, amount, status, note, '
@@ -774,8 +1195,16 @@ def affiliate_balance(db, affiliate_id):
     """What this affiliate has earned net of reversals. Nothing here is paid —
     payout batches are a later slice."""
     row = db.execute(
-        'SELECT COALESCE(SUM(amount), 0) FROM affiliate_commissions WHERE affiliate_id = ?',
-        (affiliate_id,)).fetchone()
+        'SELECT COALESCE(SUM(amount), 0) FROM affiliate_commissions WHERE affiliate_id = ? '
+        f'AND status IN {_COUNTED_SQL}', (affiliate_id,)).fetchone()
+    return round(float(row[0] or 0), 2)
+
+
+def held_balance(db, affiliate_id):
+    """Commission being held while the affiliate is suspended."""
+    row = db.execute(
+        "SELECT COALESCE(SUM(amount), 0) FROM affiliate_commissions "
+        "WHERE affiliate_id = ? AND status = 'held'", (affiliate_id,)).fetchone()
     return round(float(row[0] or 0), 2)
 
 
@@ -799,9 +1228,10 @@ def commissions():
     ''').fetchall()
     totals = db.execute('''
         SELECT a.id, a.full_name, a.code, a.tier,
-               COALESCE(SUM(c.amount), 0) AS balance,
-               COALESCE(SUM(CASE WHEN c.role = 'direct' AND c.amount > 0 THEN c.amount END), 0) AS direct,
-               COALESCE(SUM(CASE WHEN c.role = 'override' AND c.amount > 0 THEN c.amount END), 0) AS override_earned
+               COALESCE(SUM(CASE WHEN c.status IN ('earned', 'reversed', 'clawback') THEN c.amount END), 0) AS balance,
+               COALESCE(SUM(CASE WHEN c.role = 'direct' AND c.amount > 0 AND c.status IN ('earned', 'reversed', 'clawback') THEN c.amount END), 0) AS direct,
+               COALESCE(SUM(CASE WHEN c.role = 'override' AND c.amount > 0 AND c.status IN ('earned', 'reversed', 'clawback') THEN c.amount END), 0) AS override_earned,
+               COALESCE(SUM(CASE WHEN c.status = 'held' THEN c.amount END), 0) AS held
         FROM affiliates a JOIN affiliate_commissions c ON c.affiliate_id = a.id
         GROUP BY a.id, a.full_name, a.code, a.tier
         HAVING COALESCE(SUM(c.amount), 0) <> 0 OR COUNT(c.id) > 0
@@ -864,19 +1294,10 @@ def save_rates():
 # billing and tenant suspension.
 
 PORTAL_TOKEN_MINUTES = 45
-_STATEMENT_REQUESTS = {}       # ip -> [timestamps], to blunt enumeration attempts
-
-
 def _statement_rate_limited(ip):
-    import time
-    now, window, cap = time.time(), 15 * 60, 6
-    hits = [t for t in _STATEMENT_REQUESTS.get(ip, []) if now - t < window]
-    if len(hits) >= cap:
-        _STATEMENT_REQUESTS[ip] = hits
-        return True
-    hits.append(now)
-    _STATEMENT_REQUESTS[ip] = hits
-    return False
+    """Six statement-link requests per connection per 15 minutes, counted in the database
+    so every worker shares the tally and a restart does not reset it."""
+    return throttle(f'affiliate_statement:{ip}', 6, 15 * 60)
 
 
 def issue_portal_token(db, affiliate_id, ip=''):
@@ -935,7 +1356,7 @@ def statement_context(db, affiliate):
         outstanding = round(billed - paid, 2)
         earned = round(float(db.execute(
             'SELECT COALESCE(SUM(amount), 0) FROM affiliate_commissions '
-            "WHERE affiliate_id = ? AND client_id = ? AND role = 'direct'",
+            f"WHERE affiliate_id = ? AND client_id = ? AND role = 'direct' AND status IN {_COUNTED_SQL}",
             (affiliate['id'], client['id'])).fetchone()[0] or 0), 2)
         potential = round(max(0.0, outstanding) * my_rate / 100.0, 2)
         earned_total += earned
@@ -955,7 +1376,7 @@ def statement_context(db, affiliate):
                 m_paid += setup_paid(db, client['id'])
             m_earned = round(float(db.execute(
                 'SELECT COALESCE(SUM(amount), 0) FROM affiliate_commissions '
-                "WHERE affiliate_id = ? AND source_affiliate_id = ? AND role = 'override'",
+                f"WHERE affiliate_id = ? AND source_affiliate_id = ? AND role = 'override' AND status IN {_COUNTED_SQL}",
                 (affiliate['id'], member['id'])).fetchone()[0] or 0), 2)
             m_potential = round(max(0.0, m_billed - m_paid) * rates['lead'] / 100.0, 2)
             team_earned += m_earned
@@ -981,6 +1402,9 @@ def statement_context(db, affiliate):
         'team': team,
         'entries': entries,
         'balance': affiliate_balance(db, affiliate['id']),
+        'held': held_balance(db, affiliate['id']),
+        # A ready-made link to share: the landing site records the code on any enquiry.
+        'referral_link': (f"{_public_site()}/?ref={affiliate['code']}" if affiliate['code'] else ''),
         'earned_own': round(earned_total, 2),
         'earned_team': round(team_earned, 2),
         'pipeline': round(pipeline_total + team_pipeline, 2),

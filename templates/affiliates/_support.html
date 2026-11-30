@@ -1,0 +1,12 @@
+<div class="text-center mt-4 mb-2">
+    <div class="small text-muted">Need help? Chat with the CoopMS team or send an email.</div>
+    <div class="mt-2 d-flex justify-content-center gap-2 flex-wrap">
+        {% if affiliate_support_whatsapp %}
+        <a class="btn btn-sm" style="background:#25d366;color:#062b17;font-weight:700"
+           href="{{ affiliate_support_whatsapp }}" target="_blank" rel="noopener noreferrer">
+            <i class="fab fa-whatsapp" aria-hidden="true"></i> Chat on WhatsApp</a>
+        {% endif %}
+        <a class="btn btn-sm btn-outline-secondary" href="mailto:{{ affiliate_support_email }}">
+            <i class="fas fa-envelope" aria-hidden="true"></i> {{ affiliate_support_email }}</a>
+    </div>
+</div>

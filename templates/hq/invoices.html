@@ -149,7 +149,7 @@
 
     <!-- Filter + list -->
     <div class="mb-2">
-        {% for s in ['', 'draft', 'sent', 'paid', 'void'] %}
+        {% for s in ['', 'draft', 'sent', 'paid', 'void', 'refunded'] %}
         <a href="{{ url_for('hq_billing.invoices', status=s) }}"
            class="btn btn-sm {{ 'btn-primary' if active_status == s else 'btn-outline-secondary' }}">
             {{ s|title if s else 'All' }}</a>
@@ -168,7 +168,7 @@
                 <td>{{ i.issue_date|string|truncate(10, True, '') }}</td>
                 <td>{{ i.due_date or '—' }}</td>
                 <td class="text-end">₦{{ "{:,.2f}".format(i.amount or 0) }}</td>
-                <td><span class="badge bg-{{ {'paid':'success','sent':'info','draft':'secondary','void':'dark'}.get(i.status,'secondary') }}">{{ i.status|title }}</span></td>
+                <td><span class="badge bg-{{ {'paid':'success','sent':'info','draft':'secondary','void':'dark','refunded':'warning'}.get(i.status,'secondary') }}">{{ i.status|title }}</span></td>
             </tr>
             {% else %}
             <tr><td colspan="7" class="text-center text-muted py-4">No invoices yet.</td></tr>
