@@ -1297,6 +1297,7 @@
                                 <option value="secretary">Secretary</option>
                                 <option value="treasurer">Treasurer</option>
                                 <option value="exco">Exco</option>
+                                <option value="member_services">Member Services Officer</option>
                                 <option value="member">Member</option>
                             </select>
                         </div>
@@ -1374,7 +1375,7 @@
                                         {% endif %}
                                     </td>
                                     <td class="text-nowrap">
-                                        {% if user.role in ['treasurer', 'secretary', 'exco'] %}
+                                        {% if user.role in ['treasurer', 'secretary', 'exco', 'member_services'] %}
                                         <a class="btn btn-sm btn-outline-dark" title="Assign duties to this officer"
                                            href="{{ url_for('admin_panel.user_permissions', user_id=user.id) }}">
                                             <i class="fas fa-user-shield"></i>
@@ -1966,6 +1967,7 @@
                             <option value="secretary">Secretary</option>
                             <option value="treasurer">Treasurer</option>
                             <option value="exco">Exco (Committee Member)</option>
+                            <option value="member_services">Member Services Officer</option>
                             <option value="member">Member</option>
                         </select>
                     </div>
@@ -2068,6 +2070,7 @@
                             <option value="secretary">Secretary</option>
                             <option value="treasurer">Treasurer</option>
                             <option value="exco">Exco (Committee Member)</option>
+                            <option value="member_services">Member Services Officer</option>
                             <option value="member">Member</option>
                         </select>
                     </div>

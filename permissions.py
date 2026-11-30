@@ -46,6 +46,7 @@ ROLE_LABELS = {
     'treasurer': 'Treasurer',
     'secretary': 'General Secretary',
     'exco':      'Exco Member',
+    'member_services': 'Member Services Officer',
 }
 
 # The President holds every permission and is never editable — somebody must
@@ -53,7 +54,7 @@ ROLE_LABELS = {
 FULL_ACCESS_ROLE = 'admin'
 
 # Offices whose permissions an admin may edit.
-ASSIGNABLE_ROLES = ('treasurer', 'secretary', 'exco')
+ASSIGNABLE_ROLES = ('treasurer', 'secretary', 'exco', 'member_services')
 
 
 # ── Catalogue ─────────────────────────────────────────────────────────────────
@@ -116,6 +117,26 @@ PERMISSIONS = [
         'description': 'Approve or decline a member\'s request to change their monthly savings.',
         'default_roles': ('admin', 'secretary', 'treasurer'),
         'endpoints': ('members.savings_requests', 'members.savings_request_act'),
+    },
+    {
+        'key': 'members.portal_access',
+        'label': 'See who can sign in and send invites',
+        'group': 'Members',
+        'description': 'The Portal access report: which members have a login, and sending '
+                       'or re-sending their setup invite.',
+        'default_roles': ('admin', 'secretary'),
+        'endpoints': ('members.portal_access_report', 'members.portal_access_invite',
+                      'members.portal_access_invite_all'),
+    },
+    {
+        'key': 'assist.requests',
+        'label': 'Help members make requests',
+        'group': 'Members',
+        'description': 'Open the help desk and make a loan, savings-change or asset request on behalf '
+                       'of a member who is present and agrees. Every request still goes through the '
+                       'normal approval chain, and each is recorded as entered by this officer.',
+        'default_roles': ('admin', 'secretary', 'member_services'),
+        'endpoints': ('assist.desk', 'assist.start', 'assist.home', 'assist.finish'),
     },
     {
         'key': 'members.cards',

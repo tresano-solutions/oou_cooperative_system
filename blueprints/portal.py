@@ -1,4 +1,5 @@
 import json
+import assisted
 import os
 import random
 import loan_limits
@@ -953,7 +954,9 @@ def apply_loan_member():
                   signature, datetime.now(), datetime.now()))
             loan_id = last_insert_id(db)
             lw.record_action(db, loan_id, 'submitted', 'submitted', acted_by=current_user.id,
-                             acted_by_name=current_user.username, comment='Member self-application')
+                             acted_by_name=current_user.username,
+                             comment=('Member self-application' if not assisted.acting()
+                                      else 'Application made for the member.' + assisted.note()))
 
             from email_service import send_guarantor_request_email
             for gid in guarantor_ids:
@@ -1034,7 +1037,7 @@ def change_savings_request():
             db.execute('''INSERT INTO savings_change_requests
                           (member_id, current_amount, requested_amount, reason, status)
                           VALUES (?, ?, ?, ?, 'pending')''',
-                       (member['id'], current_amt, new_amount_val, reason))
+                       (member['id'], current_amt, new_amount_val, (reason + assisted.note()).strip()))
             db.commit()
 
             # Notify the officers who can actually act on it — resolved from the
@@ -1051,7 +1054,7 @@ def change_savings_request():
             summary = (f"{member_name} (#{member['member_number']}) "
                        f"requests to change monthly savings from "
                        f"₦{current_amt:,.2f} to ₦{new_amount_val:,.2f}. "
-                       f"Reason: {reason or '—'}")
+                       f"Reason: {reason or '—'}{assisted.note()}")
 
             for officer in officers:
                 notify(db, officer['id'], 'Savings Amount Change Request', summary,

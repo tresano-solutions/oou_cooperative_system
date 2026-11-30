@@ -261,7 +261,7 @@ security_manager = SecurityManager()
 #
 # The staff roles that can be forced to use 2FA (gated by the require_2fa
 # setting). Ordinary members are never forced.
-STAFF_ROLES = ('admin', 'treasurer', 'secretary', 'exco')
+STAFF_ROLES = ('admin', 'treasurer', 'secretary', 'exco', 'member_services')
 
 
 def two_factor_enforced(db) -> bool:

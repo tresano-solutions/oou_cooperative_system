@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Helping {{ member.first_name }} - {{ coop_name }}{% endblock %}
+{% block content %}
+<div class="container-fluid" style="max-width:900px">
+    <h2><i class="fas fa-hands-helping"></i> Helping {{ member.first_name }} {{ member.last_name }}</h2>
+    <p class="text-muted">{{ member.member_number or '' }}{% if member.phone %} · {{ member.phone }}{% endif %}
+        · Savings balance ₦{{ "{:,.2f}".format(savings or 0) }}</p>
+    <p>What does {{ member.first_name }} want to do? Read each step out to them and enter what they tell you.</p>
+
+    <div class="row g-3">
+        <div class="col-md-4"><div class="card h-100"><div class="card-body d-flex flex-column">
+            <h5><i class="fas fa-hand-holding-usd"></i> Apply for a loan</h5>
+            <p class="small text-muted flex-grow-1">Amount, loan type, repayment period and guarantors. Typing the member's
+                full name as their signature is your record that they agreed.</p>
+            <a class="btn btn-primary" href="{{ url_for('portal.apply_loan_member') }}">Start loan application</a>
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body d-flex flex-column">
+            <h5><i class="fas fa-piggy-bank"></i> Change monthly savings</h5>
+            <p class="small text-muted flex-grow-1">Ask to raise or lower the monthly amount. It is reviewed like any other request.</p>
+            <a class="btn btn-primary" href="{{ url_for('portal.change_savings_request') }}">Change savings</a>
+        </div></div></div>
+        <div class="col-md-4"><div class="card h-100"><div class="card-body d-flex flex-column">
+            <h5><i class="fas fa-box-open"></i> Request an asset</h5>
+            <p class="small text-muted flex-grow-1">{{ open_campaigns }} scheme{{ 's' if open_campaigns != 1 }} open.
+                Choose the items, quantity and preferences.</p>
+            <a class="btn btn-primary {{ 'disabled' if not open_campaigns }}" href="{{ url_for('asset_schemes.catalogue') }}">Start asset request</a>
+        </div></div></div>
+    </div>
+
+    <div class="mt-3 d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary" href="{{ url_for('portal.my_loans') }}">See their loans</a>
+        <a class="btn btn-outline-secondary" href="{{ url_for('portal.loan_calculator') }}">Loan calculator</a>
+        <form method="post" action="{{ url_for('assist.finish') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline-primary">Finish helping this member</button>
+        </form>
+    </div>
+    <p class="small text-muted mt-3">Accepting a quote, confirming receipt, withdrawing a loan and answering a
+        guarantor request must be done by the member themselves, because they create a commitment in their name.</p>
+</div>
+{% endblock %}

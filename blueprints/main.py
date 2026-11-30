@@ -14,6 +14,9 @@ _PRIVILEGED_ROLES = {'admin', 'treasurer', 'secretary', 'exco'}
 @main.route('/dashboard')
 @login_required
 def dashboard():
+    # The help-desk officer works from the help desk, not an organisation-wide dashboard.
+    if current_user.role == 'member_services':
+        return redirect(url_for('assist.desk'))
     # Members must never see org-wide data — send them to their own portal
     if current_user.role not in _PRIVILEGED_ROLES:
         db = get_db()

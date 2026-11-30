@@ -16,6 +16,7 @@ from werkzeug.utils import secure_filename
 from database import get_db, last_insert_id
 from email_service import send_member_onboarding_email, send_welcome_email, send_email
 from security import generate_account_setup_token
+import portal_access
 from utils import (role_required, validate_image, audit, notify_member,
                    member_prefix, coop_name, parse_member_joined)
 
@@ -235,7 +236,7 @@ def add_member():
             ''', (
                 request.form['first_name'],
                 request.form['last_name'],
-                request.form.get('email', ''),
+                (request.form.get('email', '') or '').strip() or None,
                 request.form['phone'],
                 request.form.get('address', ''),
                 request.form.get('occupation', ''),
@@ -255,39 +256,24 @@ def add_member():
 
             member = db.execute('SELECT * FROM members WHERE id = ?', (member_id,)).fetchone()
             onboarding = None
+            if not (member['email'] or '').strip():
+                flash('No email address was entered, so this member has no login and cannot '
+                      'use the app yet. Add an email under Edit and the invite goes out then.',
+                      'warning')
             if member['email']:
                 username = member['email'].strip().lower()
-                existing_user = db.execute(
-                    'SELECT id FROM users WHERE username = ? OR email = ?',
-                    (username, member['email'])
-                ).fetchone()
-                if not existing_user:
-                    token, token_hash = generate_account_setup_token()
-                    full_name = f"{request.form['first_name']} {request.form['last_name']}"
-                    db.execute('''
-                        INSERT INTO users
-                            (username, password_hash, role, full_name, email,
-                             is_active, must_change_password, created_at)
-                        VALUES (?, ?, 'member', ?, ?, 1, 1, ?)
-                    ''', (
-                        username,
-                        generate_password_hash(secrets.token_urlsafe(32)),
-                        full_name,
-                        member['email'],
-                        datetime.now(),
-                    ))
-                    user_id = last_insert_id(db)
-                    db.execute('''
-                        INSERT INTO account_setup_tokens
-                            (user_id, token_hash, purpose, expires_at)
-                        VALUES (?, ?, 'member_onboarding', ?)
-                    ''', (user_id, token_hash, datetime.now() + timedelta(hours=24)))
+                user_id = portal_access.create_member_login(db, member)
+                if user_id:
+                    token = portal_access.issue_invite(db, user_id)
                     db.commit()
                     onboarding = {
                         'username': username,
                         'token': token,
-                        'full_name': full_name,
+                        'full_name': f"{request.form['first_name']} {request.form['last_name']}",
                     }
+                else:
+                    flash('A login with this email already exists, so no new one was created. '
+                          'Check Portal access if the member cannot sign in.', 'warning')
                 send_welcome_email(member['email'], {
                     'full_name':     f"{request.form['first_name']} {request.form['last_name']}",
                     'member_number': member_number,
@@ -302,6 +288,7 @@ def add_member():
                         onboarding['username'],
                         url_for('auth.setup_password', token=onboarding['token'], _external=True),
                         url_for('portal.profile', _external=True),
+                        valid_hours=portal_access.MEMBER_INVITE_HOURS,
                     )
                 notify_member(db, member['email'],
                               f'Welcome to {coop_name(db)}!',
@@ -383,7 +370,7 @@ def edit_member(member_id):
             ''', (
                 request.form['first_name'],
                 request.form['last_name'],
-                request.form.get('email', ''),
+                (request.form.get('email', '') or '').strip() or None,
                 request.form['phone'],
                 request.form.get('address', ''),
                 request.form.get('occupation', ''),
@@ -408,6 +395,28 @@ def edit_member(member_id):
                       f'Member ID {member_id}: joining date changed from '
                       f'{old_joined or "unset"} to {new_joined}')
             db.commit()
+
+            # A member who has just been given an email (or never had a login) gets
+            # one now, with an invite, so editing the record cannot leave them locked out.
+            new_email = (request.form.get('email', '') or '').strip()
+            if new_email and request.form.get('status', 'active') != 'former':
+                fresh = db.execute('SELECT * FROM members WHERE id = ?', (member_id,)).fetchone()
+                user_id = portal_access.create_member_login(db, fresh)
+                if user_id:
+                    token = portal_access.issue_invite(db, user_id)
+                    audit(db, 'CREATE_MEMBER_LOGIN', 'users',
+                          f'Created login for member ID {member_id} on edit')
+                    db.commit()
+                    send_member_onboarding_email(
+                        new_email,
+                        {'full_name': f"{fresh['first_name']} {fresh['last_name']}",
+                         'member_number': fresh['member_number'] or ''},
+                        new_email.lower(),
+                        url_for('auth.setup_password', token=token, _external=True),
+                        url_for('portal.profile', _external=True),
+                        valid_hours=portal_access.MEMBER_INVITE_HOURS,
+                    )
+                    flash(f'A portal login was created and an invite sent to {new_email}.', 'info')
 
             if 'photo' in request.files:
                 photo = request.files['photo']
@@ -798,3 +807,128 @@ def savings_request_act(req_id):
         flash('Unknown action.', 'danger')
 
     return redirect(url_for('members.savings_requests'))
+
+
+# ---------------------------------------------------------------------------
+# Portal access: which members can sign in, and one-click fixes
+# ---------------------------------------------------------------------------
+BULK_INVITE_LIMIT = 200
+
+
+def _send_invite(db, member_row, user_id):
+    """Issue a fresh invite for this member's login and email it. Caller commits."""
+    token = portal_access.issue_invite(db, user_id)
+    audit(db, 'MEMBER_INVITE', 'users', f'Portal invite sent to member ID {member_row["id"]}')
+    db.commit()
+    send_member_onboarding_email(
+        member_row['email'],
+        {'full_name': f"{member_row['first_name']} {member_row['last_name']}",
+         'member_number': member_row['member_number'] or ''},
+        (member_row['email'] or '').strip().lower(),
+        url_for('auth.setup_password', token=token, _external=True),
+        url_for('portal.profile', _external=True),
+        valid_hours=portal_access.MEMBER_INVITE_HOURS,
+    )
+
+
+def _invite_member(db, member_id):
+    """Create the login if missing, then invite. Returns (ok, message)."""
+    member = db.execute('SELECT * FROM members WHERE id = ?', (member_id,)).fetchone()
+    if not member:
+        return False, 'Member not found.'
+    if (member['status'] or '') == 'former':
+        return False, 'Former members do not get portal access.'
+    if not (member['email'] or '').strip():
+        return False, 'This member has no email address. Add one first.'
+    user = db.execute(
+        "SELECT id, is_active FROM users WHERE lower(COALESCE(email, '')) = lower(?) "
+        "ORDER BY is_active DESC LIMIT 1", (member['email'].strip(),)).fetchone()
+    if user is None:
+        user_id = portal_access.create_member_login(db, member)
+        if not user_id:
+            return False, 'Another login already uses this email as its username.'
+    elif not user['is_active']:
+        return False, 'The login is switched off. Reactivate it in Settings, Users.'
+    else:
+        user_id = user['id']
+    _send_invite(db, member, user_id)
+    return True, ''
+
+
+@members.route('/members/portal-access')
+@login_required
+@role_required('admin', 'secretary')
+def portal_access_report():
+    db = get_db()
+    rows, orphans = portal_access.access_report(db)
+    totals = portal_access.counts(rows)
+    selected = request.args.get('status', '')
+    if selected in portal_access.STATUSES:
+        rows = [r for r in rows if r['access'] == selected]
+    needle = (request.args.get('q', '') or '').strip().lower()
+    if needle:
+        rows = [r for r in rows if needle in (
+            f"{r['full_name']} {r['email'] or ''} {r['member_number'] or ''}").lower()]
+
+    if request.args.get('format') == 'csv':
+        output = StringIO()
+        writer = safe_writer(output)
+        writer.writerow(['Member number', 'Name', 'Email', 'Phone', 'Portal access', 'What to do'])
+        for r in rows:
+            writer.writerow([r['member_number'], r['full_name'], r['email'] or '',
+                             r['phone'] or '', r['label'], r['hint']])
+        response = make_response('﻿' + output.getvalue())
+        response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+        response.headers['Content-Disposition'] = 'attachment; filename=portal-access.csv'
+        return response
+
+    bulk_waiting = totals[portal_access.STATUS_NO_LOGIN] + totals[portal_access.STATUS_EXPIRED]
+    return render_template('admin/portal-access.html', rows=rows, orphans=orphans,
+                           totals=totals, statuses=portal_access.STATUSES,
+                           selected=selected, q=request.args.get('q', ''),
+                           bulk_waiting=bulk_waiting, bulk_limit=BULK_INVITE_LIMIT,
+                           invitable=portal_access.INVITABLE)
+
+
+@members.route('/members/portal-access/invite/<int:member_id>', methods=['POST'])
+@login_required
+@role_required('admin', 'secretary')
+def portal_access_invite(member_id):
+    db = get_db()
+    try:
+        ok, message = _invite_member(db, member_id)
+    except Exception as exc:
+        db.rollback()
+        ok, message = False, f'Could not send the invite: {exc}'
+    flash('Invite sent.' if ok else message, 'success' if ok else 'danger')
+    return redirect(url_for('members.portal_access_report', status=request.form.get('back_status', '')))
+
+
+@members.route('/members/portal-access/invite-all', methods=['POST'])
+@login_required
+@role_required('admin', 'secretary')
+def portal_access_invite_all():
+    db = get_db()
+    rows, _ = portal_access.access_report(db)
+    targets = [r for r in rows if r['access'] in portal_access.BULK_STATUSES]
+    batch, rest = targets[:BULK_INVITE_LIMIT], targets[BULK_INVITE_LIMIT:]
+    sent, failed = 0, []
+    for r in batch:
+        try:
+            ok, message = _invite_member(db, r['id'])
+        except Exception as exc:
+            db.rollback()
+            ok, message = False, str(exc)
+        if ok:
+            sent += 1
+        else:
+            failed.append(f"{r['full_name']}: {message}")
+    if sent:
+        flash(f'Invites sent to {sent} member{"s" if sent != 1 else ""}.', 'success')
+    if failed:
+        flash(f'{len(failed)} could not be invited. First: {failed[0]}', 'warning')
+    if rest:
+        flash(f'{len(rest)} more are waiting. Press the button again to send the next batch.', 'info')
+    if not targets:
+        flash('Nobody needs an invite right now.', 'info')
+    return redirect(url_for('members.portal_access_report'))

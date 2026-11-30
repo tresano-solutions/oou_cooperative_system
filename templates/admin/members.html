@@ -11,6 +11,9 @@
             <p class="text-muted">View and manage all cooperative members</p>
         </div>
         <div class="col-md-4 text-end">
+            <a href="{{ url_for('members.portal_access_report') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-key"></i> Portal access
+            </a>
             <a href="{{ url_for('members.add_member') }}" class="btn btn-primary">
                 <i class="fas fa-user-plus"></i> Add New Member
             </a>

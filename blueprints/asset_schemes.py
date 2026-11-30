@@ -1,4 +1,5 @@
 import hmac
+import assisted
 import json
 import os
 from datetime import datetime, timedelta
@@ -242,7 +243,8 @@ def apply(campaign_id):
         order_id, order_number = create_request(
             db, campaign=campaign, member=member, selected=selected, repayment_method=repayment_method,
             signature=request.form.get('signature_name', ''), user_id=current_user.id,
-            username=current_user.username, portal_url=_portal_url())
+            username=current_user.username + (' (for the member)' if assisted.acting() else ''),
+            portal_url=_portal_url())
         db.commit()
     except AssetRequestError as exc:
         db.rollback()

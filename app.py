@@ -149,10 +149,12 @@ from blueprints.affiliates  import affiliates_bp
 from blueprints.ctas         import ctas as ctas_bp
 from blueprints.virtual_accounts_bp import virtual_accounts_bp
 from blueprints.member_receipts import member_receipts
+from blueprints.assist import assist
 from blueprints.asset_schemes import asset_schemes
 from mobile_api             import mobile_api
 
 app.register_blueprint(auth)
+app.register_blueprint(assist)
 app.register_blueprint(main)
 app.register_blueprint(members)
 app.register_blueprint(savings)
@@ -297,6 +299,7 @@ def utility_processor():
     linked_member_profile = False
     can_switch_to_member_view = False
     active_member_view = False
+    assist_member = None
     active_asset_campaign = None
     show_feedback_nudge = False
     feedback_features = []
@@ -316,6 +319,17 @@ def utility_processor():
             linked_member_profile = False
         can_switch_to_member_view = role in ('admin', 'treasurer', 'secretary', 'exco') and linked_member_profile
         active_member_view = role == 'member' or (can_switch_to_member_view and session.get('view_mode') == 'member')
+        try:
+            import assisted
+            helping = assisted.active_member_id()
+            if helping:
+                row = db.execute('SELECT first_name, last_name, member_number FROM members WHERE id = ?',
+                                 (helping,)).fetchone()
+                if row:
+                    assist_member = {'name': f"{row['first_name']} {row['last_name']}",
+                                     'number': row['member_number'] or ''}
+        except Exception:
+            assist_member = None
         if active_member_view:
             try:
                 stamp = datetime.now()
@@ -358,6 +372,7 @@ def utility_processor():
         'linked_member_profile':    linked_member_profile,
         'can_switch_to_member_view': can_switch_to_member_view,
         'active_member_view':       active_member_view,
+        'assist_member':            assist_member,
         'active_asset_campaign':    active_asset_campaign,
         'show_feedback_nudge':      show_feedback_nudge,
         'feedback_features':        feedback_features,
@@ -519,6 +534,7 @@ def enforce_idle_timeout():
         )
         db.commit()
         session.pop('view_mode', None)
+        import assisted; assisted.stop()
         session.pop('last_activity_at', None)
         end_web_session(db, session.get('sid'))
         db.commit()

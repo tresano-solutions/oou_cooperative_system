@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Portal access - {{ coop_name }}{% endblock %}
+{% block content %}
+{% set badge = {'active':'success','invited':'info','expired':'warning','no_login':'danger',
+                'no_email':'secondary','inactive':'dark','conflict':'dark'} %}
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-md-8">
+            <h2><i class="fas fa-key"></i> Portal access</h2>
+            <p class="text-muted mb-0">Which members can sign in to the app. A member can sign in only when
+                a login exists with the same email address as their member record.</p>
+        </div>
+        <div class="col-md-4 text-md-end mt-2 mt-md-0">
+            <a href="{{ url_for('members.members_list') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Members</a>
+            <a href="{{ url_for('members.portal_access_report', status=selected, q=q, format='csv') }}"
+               class="btn btn-outline-primary"><i class="fas fa-download"></i> Download</a>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        <a href="{{ url_for('members.portal_access_report') }}"
+           class="btn btn-sm {{ 'btn-primary' if not selected else 'btn-outline-secondary' }}">All</a>
+        {% for code, info in statuses.items() %}
+        <a href="{{ url_for('members.portal_access_report', status=code) }}"
+           class="btn btn-sm {{ 'btn-primary' if selected == code else 'btn-outline-secondary' }}">
+            {{ info[0] }} <span class="badge bg-light text-dark">{{ totals[code] }}</span></a>
+        {% endfor %}
+    </div>
+
+    {% if bulk_waiting %}
+    <div class="small mb-3" style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px;color:#3c2a00">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div><strong>{{ bulk_waiting }} member{{ 's' if bulk_waiting != 1 }} cannot sign in</strong> but can be fixed
+                in one go (no login yet, or the invite expired). Up to {{ bulk_limit }} are sent each time.</div>
+            <form method="post" action="{{ url_for('members.portal_access_invite_all') }}"
+                  onsubmit="return confirm('Send an invite email to every member who has no login or an expired invite?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-sm btn-primary">Create logins and send invites</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <form method="get" class="row g-2 mb-3">
+        <input type="hidden" name="status" value="{{ selected }}">
+        <div class="col-md-5"><input class="form-control" name="q" value="{{ q }}"
+               placeholder="Search name, email or member number" aria-label="Search members"></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
+    </form>
+
+    <div class="card"><div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light"><tr>
+                <th>Member</th><th>Email</th><th>Portal access</th><th>What to do</th><th></th>
+            </tr></thead>
+            <tbody>
+            {% for r in rows %}
+            <tr>
+                <td><strong>{{ r.full_name }}</strong>
+                    <div class="small text-muted">{{ r.member_number or '' }}{% if r.phone %} · {{ r.phone }}{% endif %}</div></td>
+                <td>{{ r.email or '—' }}</td>
+                <td><span class="badge bg-{{ badge.get(r.access, 'secondary') }}">{{ r.label }}</span></td>
+                <td class="small text-muted">{{ r.hint }}</td>
+                <td class="text-end">
+                    {% if r.access in invitable %}
+                    <form method="post" action="{{ url_for('members.portal_access_invite', member_id=r.id) }}" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="back_status" value="{{ selected }}">
+                        <button class="btn btn-sm btn-outline-primary">
+                            {{ 'Create login &amp; invite'|safe if r.access == 'no_login' else 'Send new invite' }}</button>
+                    </form>
+                    {% elif r.access == 'no_email' %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('members.edit_member', member_id=r.id) }}">Add email</a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No members match.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+
+    {% if orphans and not selected and not q %}
+    <h5 class="mt-4 mb-2">Logins that match no member</h5>
+    <p class="small text-muted">These member logins have an email that no member record carries, so the person
+        signs in and sees nothing. Usually one of the two emails has a typo. Correct the member's email under Edit.</p>
+    <div class="card"><div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light"><tr><th>Name</th><th>Login email</th><th>Last sign-in</th></tr></thead>
+            <tbody>
+            {% for u in orphans %}
+            <tr><td>{{ u.full_name or u.username }}</td><td>{{ u.email or '—' }}</td>
+                <td class="small text-muted">{{ u.last_login|fmtdt('%d/%m/%Y') if u.last_login else 'Never' }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div></div>
+    {% endif %}
+</div>
+{% endblock %}

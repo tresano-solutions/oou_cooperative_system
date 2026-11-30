@@ -127,6 +127,10 @@ def member_for_user(db, user_id=None):
     ``user_id`` it looks up that user's email first.
     """
     if user_id is None:
+        import assisted
+        helped = assisted.member_for_request(db)
+        if helped is not None:
+            return helped
         email = getattr(current_user, 'email', '') or ''
     else:
         urow  = db.execute('SELECT email FROM users WHERE id = ?', (user_id,)).fetchone()
@@ -783,6 +787,8 @@ def audit(db, action: str, module: str, description: str, data: str = '') -> Non
     uname = current_user.username if not current_user.is_anonymous else 'anonymous'
     ip    = request.remote_addr or ''
     ua    = request.user_agent.string if request.user_agent else ''
+    import assisted
+    description = description + assisted.note()      # '' unless made on a member's behalf
     log_audit(db, uid, uname, action, module, description, ip, ua, data)
 
 

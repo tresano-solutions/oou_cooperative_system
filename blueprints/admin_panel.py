@@ -1451,7 +1451,7 @@ def _officer_rows(db):
     """Staff accounts that can be assigned work, newest office first."""
     rows = db.execute(
         '''SELECT id, username, full_name, email, role, is_active, is_super_admin
-           FROM users WHERE role IN ('admin', 'treasurer', 'secretary', 'exco')
+           FROM users WHERE role IN ('admin', 'treasurer', 'secretary', 'exco', 'member_services')
            ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'treasurer' THEN 1
                              WHEN 'secretary' THEN 2 ELSE 3 END, username'''
     ).fetchall()

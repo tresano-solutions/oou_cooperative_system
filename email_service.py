@@ -492,8 +492,12 @@ def send_welcome_email(recipient: str, member: dict) -> None:
 
 
 def send_member_onboarding_email(recipient: str, member: dict, username: str,
-                                 setup_url: str, profile_url: str = '') -> None:
+                                 setup_url: str, profile_url: str = '',
+                                 valid_hours: int = 24) -> None:
     full_name = member.get('full_name') or 'Member'
+    validity = ('7 days' if valid_hours == 168 else
+                f'{valid_hours // 24} days' if valid_hours % 24 == 0 and valid_hours > 24 else
+                f'{valid_hours} hours')
     member_number = member.get('member_number') or ''
     html = (
         f'<p>Dear {full_name},</p>'
@@ -504,7 +508,7 @@ def send_member_onboarding_email(recipient: str, member: dict, username: str,
         f'</table>'
         f'<p>Use the secure link below to choose your password and activate your portal access.</p>'
         f'<p><a href="{setup_url}">Set up your password</a></p>'
-        f'<p>This link can be used once and expires after 24 hours.</p>'
+        f'<p>This link can be used once and expires after {validity}.</p>'
     )
     if profile_url:
         html += f'<p>After setting your password, review your profile here: <a href="{profile_url}">{profile_url}</a></p>'
@@ -516,7 +520,7 @@ def send_member_onboarding_email(recipient: str, member: dict, username: str,
         f'Member number: {member_number}\n'
         f'Username: {username}\n'
         f'Set up your password: {setup_url}\n\n'
-        f'This link can be used once and expires after 24 hours.\n'
+        f'This link can be used once and expires after {validity}.\n'
     )
     send_email(recipient, 'Set up your Cooperative Portal Account', html, text,
                background=True)
