@@ -1,5 +1,7 @@
+import re
 from datetime import datetime
 from html import escape
+from urllib.parse import urlsplit
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -89,6 +91,58 @@ MESSAGE_PRESETS = {
             'Cooperative Administration'
         ),
     },
+    'asset_how_to_apply': {
+        'label': 'Asset scheme: how to request (with screenshots)',
+        'audience': 'active',
+        'title': 'How to request an asset through the app',
+        'subject': 'Asset scheme: only requests made in the app will be treated',
+        'body': (
+            'Dear {first_name},\n'
+            '\n'
+            'Important: Asset requests are now treated ONLY when they are made in the app. We cannot take requests by phone call, email, text message, WhatsApp or in person. If you have already called or written to us, please send the request again in the app using the steps below. It only takes a few minutes.\n'
+            '\n'
+            'The asset scheme lets you choose home appliances and repay in instalments. Here is how to ask for one. In the pictures, the red numbers show where to tap or type.\n'
+            '\n'
+            'Step 1: Sign in\n'
+            'Open the member portal ({portal_link}) and sign in with your username and password. If you have forgotten your password, tap "Forgot password?" on the same page.\n'
+            'Image: {site_url}/static/help/asset-request/step-1-sign-in.png | The sign-in page | 340\n'
+            '\n'
+            'Step 2: Open Asset Schemes\n'
+            'Tap "Asset Schemes" in the menu. On a phone, tap the menu button (three lines) at the top left first.\n'
+            'Image: {site_url}/static/help/asset-request/step-2-open-asset-schemes.png | Asset Schemes in the menu | 280\n'
+            '\n'
+            'Step 3: Choose the appliance\n'
+            'Look through the appliances and tap the one you want. A tick appears on it. You can narrow the list by type, brand or size, and you may choose more than one appliance.\n'
+            'Image: {site_url}/static/help/asset-request/step-3-choose-appliance.jpg | The list of appliances | 520\n'
+            '\n'
+            'Step 4: Tell us what you prefer\n'
+            'Enter how many you want and the amount you are ready to spend on each. Then describe what you need: preferred brand, model, size or capacity, and anything else that matters to you, such as colour or features. The more detail you give, the better we can find the right item.\n'
+            'Image: {site_url}/static/help/asset-request/step-4-your-preferences.png | Quantity, budget and preferences | 440\n'
+            '\n'
+            'Step 5: Choose how you will repay, then send\n'
+            'Choose your repayment method, type your full name, tick the box to confirm, and tap "Request supplier quote".\n'
+            'Image: {site_url}/static/help/asset-request/step-5-agree-and-send.png | Repayment method, name and Send button | 520\n'
+            '\n'
+            'Step 6: Check that it was sent\n'
+            'A green message shows your request number. Keep it for your records.\n'
+            'Image: {site_url}/static/help/asset-request/step-6-request-sent.png | Confirmation message | 520\n'
+            '\n'
+            'Step 7: Follow your request\n'
+            'Your requests are listed under "My requests" at the bottom of the Asset Schemes page, with the latest status. Tap "View" to see the details.\n'
+            'Image: {site_url}/static/help/asset-request/step-7-my-requests.png | My requests | 520\n'
+            '\n'
+            'Step 8: Review the final quote\n'
+            'When the cooperative has sourced your appliance, open your request to see the final price, the monthly repayment and the delivery fee. Tick the box and tap "Accept and submit for approval" if you are happy with it. Nothing is final until you accept. On the same page you can also ask for a changed quote.\n'
+            'Image: {site_url}/static/help/asset-request/step-8-review-the-quote.png | Reviewing and accepting the quote | 300\n'
+            '\n'
+            'Important: Please do not phone or email your asset request. Only requests made in the app can be treated. If you have trouble signing in or using the app, contact the cooperative office for help with the app itself.\n'
+            '\n'
+            'Portal: {portal_link}\n'
+            '\n'
+            'Thank you,\n'
+            'Cooperative Administration'
+        ),
+    },
     'general_notice': {
         'label': 'General cooperative notice',
         'audience': 'active',
@@ -169,6 +223,12 @@ def _portal_link():
             return ''
 
 
+def _site_url(portal_url):
+    """The site's root (scheme and host) taken from an absolute portal URL, or '' if it is not absolute."""
+    parts = urlsplit(portal_url or '')
+    return f'{parts.scheme}://{parts.netloc}' if parts.scheme and parts.netloc else ''
+
+
 def _member_context(db, member, portal_url=None):
     savings_balance = member_savings_balance(db, member['id'])
     loan_balance = _member_loan_balance(db, member['id'])
@@ -189,6 +249,7 @@ def _member_context(db, member, portal_url=None):
         'loan_next_payment_date': loan_next_payment_date,
         'profile_completion': f"{_profile_percent(member)}%",
         'portal_link': portal_url if portal_url is not None else _portal_link(),
+        'site_url': _site_url(portal_url if portal_url is not None else _portal_link()),
     }
 
 
@@ -199,7 +260,7 @@ def _render_message(template, context):
     return rendered
 
 
-def _body_to_html(body, heading='Member Communication'):
+def _body_to_html(body, heading='Member Communication', site_url=''):
     paragraphs = []
     facts = []
     portal_url = ''
@@ -223,7 +284,40 @@ def _body_to_html(body, heading='Member Communication'):
         normalized_key = key.strip().lower()
         clean_value = value.strip()
 
-        if sep and normalized_key == 'portal':
+        step = re.match(r'^step\s+(\d{1,2})\s*:\s*(.+)$', block, re.IGNORECASE)
+        if step:
+            # A numbered step heading, e.g. "Step 3: Choose the appliance".
+            paragraphs.append(
+                '<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px 0 8px;"><tr>'
+                '<td width="34" height="34" style="width:34px;height:34px;background:#082b66;color:#ffffff;'
+                'border-radius:17px;text-align:center;font-weight:800;font-size:16px;">'
+                f'{escape(step.group(1))}</td>'
+                '<td style="padding-left:12px;font-size:18px;font-weight:800;color:#0f172a;">'
+                f'{escape(step.group(2))}</td></tr></table>'
+            )
+        elif sep and normalized_key == 'important':
+            paragraphs.append(
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+                'style="margin:6px 0 18px;border:2px solid #f4b51c;background:#fff8e1;border-radius:8px;"><tr>'
+                '<td style="padding:14px 16px;color:#5b3a00;font-size:15px;line-height:1.6;">'
+                f'<strong>Important:</strong> {escape(clean_value)}</td></tr></table>'
+            )
+        elif sep and normalized_key == 'image':
+            # "Image: <url> | <description> | <width>". Only this site's own /static/ files are
+            # allowed, so a message can never pull in an outside (tracking) image.
+            parts = [piece.strip() for piece in clean_value.split('|')]
+            url = parts[0]
+            alt = parts[1] if len(parts) > 1 else ''
+            width = parts[2] if len(parts) > 2 and parts[2].isdigit() else '520'
+            if (site_url and url.startswith(site_url.rstrip('/') + '/static/')
+                    and '..' not in url and not re.search(r'[\s"\'<>\\]', url)):
+                paragraphs.append(
+                    '<p style="margin:6px 0 18px;">'
+                    f'<img src="{escape(url, quote=True)}" alt="{escape(alt, quote=True)}" width="{int(width)}" '
+                    'style="display:block;max-width:100%;height:auto;border:1px solid #cbd5e1;border-radius:8px;">'
+                    '</p>'
+                )
+        elif sep and normalized_key == 'portal':
             portal_url = clean_value
             safe_url = escape(clean_value, quote=True)
             paragraphs.append(
@@ -381,7 +475,8 @@ def _process_campaign(campaign_id, portal_url=None):
         member_subject = _render_message(subject, ctx)
         member_body = _render_message(body, ctx)
         member_heading = _render_message(title, ctx)
-        ok = send_email(destination, member_subject, _body_to_html(member_body, member_heading))
+        ok = send_email(destination, member_subject,
+                        _body_to_html(member_body, member_heading, ctx.get('site_url', '')))
         status = 'sent' if ok else 'failed'
         if ok:
             sent += 1
