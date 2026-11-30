@@ -1,5 +1,6 @@
 """Affiliate programme fixes: refunds, held commission, attribution lock, self-referral signals,
 team validation, public-route protection. Run separately (own isolated database)."""
+import json
 import os
 import re
 import tempfile
@@ -14,6 +15,7 @@ os.environ['FLASK_DEBUG'] = '1'
 os.environ.setdefault('FIELD_ENCRYPTION_KEY', '05SmPJhNFMKwg9NysnBdQjKtqn3VwWDl1IiPIMAg2as=')
 
 import app as app_module  # noqa: E402
+import affiliate_application as application_form  # noqa: E402
 from blueprints import affiliates as aff_mod  # noqa: E402
 from database import get_db  # noqa: E402
 
@@ -53,8 +55,10 @@ class AffiliateFixes(unittest.TestCase):
             return get_db().execute(sql, args).fetchall()
 
     def apply(self, name, email, referrer_code='', phone='08000000000'):
-        self.client.post('/affiliates/apply', data={'full_name': name, 'email': email, 'phone': phone,
-                                                    'referrer_code': referrer_code}, follow_redirects=True)
+        """Enter an application as HQ staff (the form on the affiliate register), with a full set of valid answers."""
+        data = {'full_name': name, 'email': email, 'phone': phone, 'referrer_code': referrer_code,
+                'consent_on_behalf': '1', 'declaration_accepted': '1', **self.valid_answers()}
+        self.client.post('/affiliates/apply', data=data, follow_redirects=True)
         return self.db_row('SELECT * FROM affiliates WHERE email = ?', email)
 
     def approve(self, aff_id, tier='member', parent_id=''):
@@ -307,28 +311,6 @@ class AffiliateFixes(unittest.TestCase):
         self.assertIsNone(self.db_row('SELECT parent_id FROM affiliates WHERE id = ?', lead['id'])['parent_id'])
 
     # -- public routes ---------------------------------------------------------------------
-    def test_applications_are_limited_per_connection_and_a_hidden_field_traps_scripts(self):
-        for i in range(aff_mod.APPLY_LIMIT):
-            self.client.post('/affiliates/apply', data={'full_name': f'Applicant {i}', 'email': f'app{i}@example.test'})
-        over = self.client.post('/affiliates/apply', data={'full_name': 'Too Many', 'email': 'toomany@example.test'})
-        self.assertEqual(over.status_code, 429)
-        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'toomany@example.test'"))
-        with self.app.app_context():
-            get_db().execute("DELETE FROM throttle_hits WHERE bucket LIKE 'affiliate_%'")
-            get_db().commit()
-        self.client.post('/affiliates/apply', data={'full_name': 'Robot', 'email': 'robot@example.test', 'website': 'http://spam'})
-        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'robot@example.test'"))
-
-    def test_applying_twice_does_not_reveal_that_the_email_is_already_known(self):
-        first = self.client.post('/affiliates/apply', data={'full_name': 'Known Person', 'email': 'known@example.test'},
-                                 follow_redirects=True)
-        again = self.client.post('/affiliates/apply', data={'full_name': 'Someone Else', 'email': 'known@example.test'},
-                                 follow_redirects=True)
-        for response in (first, again):
-            self.assertIn('application has been received', response.text)
-            self.assertNotIn('already', response.text.lower().split('application has been received')[0][-200:])
-        self.assertEqual(len(self.db_rows("SELECT id FROM affiliates WHERE email = 'known@example.test'")), 1)
-
     def test_an_expired_acceptance_link_stops_working_and_a_resend_issues_a_new_one(self):
         aff = self.approve(self.apply('Slow Signer', 'slow.signer@example.test')['id'])
         self.assertIsNotNone(aff['accept_token_expires_at'])
@@ -371,9 +353,22 @@ class AffiliateFixes(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(ROOT, 'deploy', 'vps', 'landing', 'partners.html')))
 
     # -- the partner page's application endpoint -------------------------------------------
+    @staticmethod
+    def valid_answers(**overrides):
+        """A complete, valid set of application answers: the first choice for every question."""
+        answers = {}
+        for q in application_form.QUESTIONS:
+            if not q['required']:
+                continue
+            answers[q['key']] = ([q['options'][0]] if q['type'] == 'checkbox'
+                                 else q['options'][0] if q['type'] in ('select', 'radio') else 'Test answer')
+        answers['role'] = 'Auditor or accountant'
+        answers.update(overrides)
+        return answers
+
     def api_apply(self, **fields):
         body = {'full_name': 'Api Applicant', 'email': 'api.applicant@example.test', 'phone': '08011112222',
-                'role': 'Auditor or accountant', 'consent_accepted': '1'}
+                'consent_accepted': '1', 'declaration_accepted': '1', **self.valid_answers()}
         body.update(fields)
         return self.client.post('/api/marketing/affiliate-applications', json=body)
 
@@ -571,6 +566,220 @@ class AffiliateFixes(unittest.TestCase):
         self.accept(approved)
         welcome = next(html for to, _, html in sent if to == 'chat.apply@example.test')
         self.assertIn('https://wa.me/2348000000000', welcome)
+
+    # -- the application questions ---------------------------------------------------------
+    def reset_apply_throttle(self):
+        with self.app.app_context():
+            get_db().execute("DELETE FROM throttle_hits WHERE bucket LIKE 'affiliate_apply:%'")
+            get_db().commit()
+
+    def test_the_answers_are_stored_with_the_application(self):
+        response = self.api_apply(email='answers.kept@example.test', state='Lagos', years_with_coops='5 to 10 years',
+                                  decision_access='Yes, directly')
+        self.assertEqual(response.status_code, 200)
+        saved = json.loads(self.db_row("SELECT application_answers FROM affiliates WHERE email = 'answers.kept@example.test'")
+                           ['application_answers'])
+        self.assertEqual((saved['state'], saved['years_with_coops'], saved['decision_access']),
+                         ('Lagos', '5 to 10 years', 'Yes, directly'))
+
+    def test_every_required_question_must_be_answered_and_is_named_in_the_reply(self):
+        required = [q for q in application_form.QUESTIONS if q['required']]
+        self.assertEqual(len(required), 10)
+        for q in required:
+            self.reset_apply_throttle()
+            blank = [] if q['type'] == 'checkbox' else ''
+            response = self.api_apply(email=f"missing.{q['key']}@example.test", **{q['key']: blank})
+            self.assertEqual(response.status_code, 400, q['key'])
+            self.assertIn(q['label'], response.get_json()['error'])
+            self.assertIsNone(self.db_row('SELECT id FROM affiliates WHERE email = ?', f"missing.{q['key']}@example.test"))
+
+    def test_an_answer_that_is_not_one_of_the_choices_is_refused(self):
+        for bad in ({'state': 'Atlantis'}, {'years_with_coops': 'Forever'}, {'decision_access': 'Maybe'},
+                    {'hours_per_week': 'All day'}, {'role': 'Astronaut'}):
+            self.reset_apply_throttle()
+            self.assertEqual(self.api_apply(email='bad.choice@example.test', **bad).status_code, 400, bad)
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'bad.choice@example.test'"))
+
+    def test_the_declaration_and_a_reachable_phone_are_required(self):
+        for bad in ({'declaration_accepted': ''}, {'phone': '123'}):
+            self.reset_apply_throttle()
+            self.assertEqual(self.api_apply(email='declare.check@example.test', **bad).status_code, 400, bad)
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'declare.check@example.test'"))
+
+    def test_validation_keeps_known_questions_only_and_trims_text(self):
+        answers, problem = application_form.validate({**self.valid_answers(), 'unknown_field': 'x',
+                                                      'profile_link': '  ' + 'y' * 500})
+        self.assertIsNone(problem)
+        self.assertNotIn('unknown_field', answers)
+        self.assertEqual(len(answers['profile_link']), 200)
+
+    def test_flags_point_at_the_answers_worth_a_second_look(self):
+        clean = self.valid_answers(years_with_coops='5 to 10 years', societies_known='6 to 20', coop_office='No')
+        self.assertEqual(application_form.flags(clean), [])
+        risky = {**clean, 'competing_interest': 'Yes', 'previous_removal': 'Yes', 'coop_office': 'Yes, I hold office now'}
+        self.assertEqual(len(application_form.flags(risky)), 3)
+        newcomer = {**clean, 'years_with_coops': 'Not yet', 'societies_known': 'None yet'}
+        self.assertEqual(len(application_form.flags(newcomer)), 1)                   # no experience and no network
+
+    def test_hq_sees_the_answers_and_the_things_to_check(self):
+        self.api_apply(email='risky.applicant@example.test', full_name='Risky Applicant', state='Oyo',
+                       years_with_coops='5 to 10 years', societies_known='6 to 20',
+                       competing_interest='Yes', previous_removal='Yes', coop_office='Yes, I hold office now')
+        page = self.client.get('/hq/affiliates').text
+        self.assertIn('Application answers', page)
+        self.assertIn('Oyo', page)
+        self.assertIn('Check before approving', page)
+        self.assertIn('another cooperative software or accounting product', page)
+        self.assertIn('3 to check', page)
+
+    def test_the_hq_alert_carries_the_answers_and_flags_but_the_applicants_email_does_not(self):
+        sent = self.captured_mail()
+        self.api_apply(email='alert.answers@example.test', full_name='Alert Answers', state='Kano', competing_interest='Yes')
+        alert = next(html for to, subject, html in sent if to == 'ops@example.test' and 'Alert Answers' in subject)
+        for expected in ('Check before approving', 'Their answers', 'Kano', 'another cooperative software or accounting product'):
+            self.assertIn(expected, alert)
+        confirmation = next(html for to, subject, html in sent if to == 'alert.answers@example.test')
+        for private in ('Check before approving', 'Their answers', 'another cooperative software'):
+            self.assertNotIn(private, confirmation)
+
+    # -- consent, and the ways an application can arrive ------------------------------------
+    def active_lead_with_link(self, name='Team Lead'):
+        lead = self.onboard(name, f"{name.lower().replace(' ', '.')}@example.test", tier='lead')
+        with self.app.app_context():
+            db = get_db()
+            token = aff_mod.issue_portal_token(db, lead['id'])
+            db.commit()
+        return lead, token
+
+    def team_post(self, token, **fields):
+        body = {'full_name': 'Assisted Person', 'email': 'assisted.person@example.test', 'phone': '08033334444',
+                'consent_on_behalf': '1', 'declaration_accepted': '1', **self.valid_answers(), **fields}
+        return self.client.post(f'/affiliates/statement/{token}/onboard', data=body)
+
+    def assert_waiting_for_review(self, row):
+        """Whatever the route, a new application is only ever 'applied': no code, no acceptance link, not credited."""
+        self.assertEqual(row['status'], 'applied')
+        self.assertIsNone(row['code'])
+        self.assertIsNone(row['accept_token'])
+        self.assertFalse(aff_mod.attributable(row))
+
+    def test_every_application_records_the_consent_and_how_it_arrived(self):
+        self.api_apply(email='consent.web@example.test')
+        row = self.db_row("SELECT * FROM affiliates WHERE email = 'consent.web@example.test'")
+        self.assertEqual((row['privacy_consent_by'], row['submitted_via']), ('applicant', 'website'))
+        self.assertEqual(row['privacy_consent_version'], application_form.PRIVACY_NOTICE_VERSION)
+        self.assertIsNotNone(row['privacy_consent_at'])
+        self.assert_waiting_for_review(row)
+
+    def test_the_website_will_not_take_an_application_without_the_data_protection_consent(self):
+        response = self.api_apply(email='no.consent@example.test', consent_accepted='')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Privacy Policy', response.get_json()['error'])
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'no.consent@example.test'"))
+
+    def test_a_team_lead_can_fill_the_form_in_for_someone_and_it_still_waits_for_review(self):
+        sent = self.captured_mail()
+        lead, token = self.active_lead_with_link()
+        page = self.client.get(f'/affiliates/statement/{token}/onboard')
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Privacy Policy', page.text)
+        for q in application_form.QUESTIONS:
+            self.assertIn(q['label'], page.text, q['key'])                       # the same questions as the public page
+        sent.clear()
+        self.assertEqual(self.team_post(token).status_code, 302)
+        row = self.db_row("SELECT * FROM affiliates WHERE email = 'assisted.person@example.test'")
+        self.assert_waiting_for_review(row)
+        self.assertEqual((row['submitted_via'], row['submitted_by_affiliate_id'], row['privacy_consent_by']),
+                         ('team', lead['id'], f"affiliate:{lead['id']}"))
+        self.assertEqual((row['recruited_by'], row['parent_id']), (lead['id'], lead['id']))
+        mails = {to: html for to, subject, html in sent}
+        self.assertIn('entered for you by', mails['assisted.person@example.test'])        # the applicant is told who did it
+        self.assertIn(lead['full_name'], mails['assisted.person@example.test'])
+        self.assertIn('/privacy#partners', mails['assisted.person@example.test'])
+        self.assertIn(f"Entered by {lead['full_name']}", mails['ops@example.test'])       # and HQ can see it too
+
+    def test_a_team_application_follows_the_same_rules_as_the_website(self):
+        lead, token = self.active_lead_with_link('Rules Lead')
+        for bad in ({'consent_on_behalf': ''}, {'declaration_accepted': ''}, {'state': 'Atlantis'},
+                    {'hours_per_week': ''}, {'phone': '12'}):
+            self.assertEqual(self.team_post(token, email='rules.broken@example.test', **bad).status_code, 400, bad)
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'rules.broken@example.test'"))
+
+    def test_a_team_lead_cannot_credit_the_application_to_someone_else(self):
+        lead, token = self.active_lead_with_link('Honest Lead')
+        other = self.onboard('Other Partner', 'other.partner@example.test')
+        self.team_post(token, email='credit.me@example.test', referrer_code=other['code'])
+        row = self.db_row("SELECT * FROM affiliates WHERE email = 'credit.me@example.test'")
+        self.assertEqual(row['recruited_by'], lead['id'])
+
+    def test_only_an_active_partner_with_a_live_link_can_onboard_someone(self):
+        self.assertEqual(self.client.get('/affiliates/statement/unknown-token/onboard').status_code, 404)
+        lead, token = self.active_lead_with_link('Link Lead')
+        with self.app.app_context():
+            get_db().execute("UPDATE affiliate_portal_tokens SET expires_at = '2020-01-01 00:00:00' WHERE token = ?", (token,))
+            get_db().commit()
+        self.assertEqual(self.client.get(f'/affiliates/statement/{token}/onboard').status_code, 410)
+        self.team(lead['id'], action='suspend')
+        with self.app.app_context():
+            db = get_db()
+            fresh = aff_mod.issue_portal_token(db, lead['id'])
+            db.commit()
+        self.assertEqual(self.client.get(f'/affiliates/statement/{fresh}/onboard').status_code, 404)
+        self.assertEqual(self.team_post(fresh, email='suspended.helper@example.test').status_code, 404)
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'suspended.helper@example.test'"))
+        self.assertNotIn('Onboard a new partner', self.client.get(f'/affiliates/statement/{fresh}').text)
+
+    def test_the_statement_offers_onboarding_to_active_partners(self):
+        lead, token = self.active_lead_with_link('Offer Lead')
+        page = self.client.get(f'/affiliates/statement/{token}').text
+        self.assertIn('Onboard a new partner', page)
+        self.assertIn(f'/affiliates/statement/{token}/onboard', page)
+
+    def test_team_onboarding_is_limited_per_partner(self):
+        lead, token = self.active_lead_with_link('Busy Lead')
+        for i in range(aff_mod.ONBOARD_LIMIT):
+            self.assertEqual(self.team_post(token, email=f'busy{i}@example.test').status_code, 302)
+        self.assertEqual(self.team_post(token, email='busy-over@example.test').status_code, 429)
+
+    def test_hq_staff_can_enter_an_application_and_it_waits_for_review_like_any_other(self):
+        sent = self.captured_mail()
+        body = {'full_name': 'Staff Entered', 'email': 'staff.entered@example.test', 'phone': '08055556666',
+                'consent_on_behalf': '1', 'declaration_accepted': '1', **self.valid_answers()}
+        self.assertEqual(self.client.post('/affiliates/apply', data={**body, 'consent_on_behalf': ''}).status_code, 400)
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'staff.entered@example.test'"))
+        self.assertEqual(self.client.post('/affiliates/apply', data=body).status_code, 302)
+        row = self.db_row("SELECT * FROM affiliates WHERE email = 'staff.entered@example.test'")
+        self.assert_waiting_for_review(row)
+        self.assertEqual(row['submitted_via'], 'staff')
+        self.assertIsNotNone(row['submitted_by_user_id'])
+        self.assertTrue(row['privacy_consent_by'].startswith('staff:'))
+        applicant = next(html for to, subject, html in sent if to == 'staff.entered@example.test')
+        self.assertIn('a member of the CoopMS team', applicant)
+
+    def test_the_staff_form_is_for_hq_staff_only(self):
+        self.client.get('/logout')
+        self.assertIn(self.client.get('/affiliates/apply').status_code, (301, 302, 401, 403, 404))
+        body = {'full_name': 'Sneaky', 'email': 'sneaky@example.test', 'phone': '08077778888',
+                'consent_on_behalf': '1', 'declaration_accepted': '1', **self.valid_answers()}
+        self.assertIn(self.client.post('/affiliates/apply', data=body).status_code, (301, 302, 401, 403, 404))
+        self.assertIsNone(self.db_row("SELECT id FROM affiliates WHERE email = 'sneaky@example.test'"))
+
+    def test_hq_register_shows_how_each_application_arrived_and_the_consent(self):
+        lead, token = self.active_lead_with_link('Arrival Lead')
+        self.team_post(token, full_name='Arrival Team', email='arrival.team@example.test')
+        self.api_apply(full_name='Arrival Web', email='arrival.web@example.test')
+        page = self.client.get('/hq/affiliates').text
+        self.assertIn(f"Entered by {lead['full_name']}", page)
+        self.assertIn('Submitted by the applicant on the website', page)
+        self.assertIn('Consent to process personal data recorded', page)
+        self.assertIn(f"confirmed for the applicant by {lead['full_name']}", page)
+        self.assertIn('given by the applicant', page)
+
+    def test_an_application_entered_before_consent_was_recorded_is_labelled_as_such(self):
+        route, consent = aff_mod.describe_submission({'submitted_via': None, 'privacy_consent_at': None,
+                                                      'privacy_consent_by': None, 'privacy_consent_version': None})
+        self.assertIn('website', route)
+        self.assertIn('before consent was recorded', consent)
 
 
 if __name__ == '__main__':

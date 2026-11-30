@@ -77,6 +77,57 @@ class LandingSignInTests(unittest.TestCase):
         self.assertIn('aria-label="Chat with the CoopMS partner team on WhatsApp"', html)
         self.assertIn('<symbol id="i-chat"', html)                  # the icon the button uses is defined on the page
 
+    def test_the_partner_form_asks_exactly_the_questions_in_the_question_list(self):
+        import html as htmllib
+        import sys
+        sys.path.insert(0, str(ROOT))
+        import affiliate_application as form
+        page = (ROOT / 'deploy/vps/landing/partners.html').read_text(encoding='utf-8')
+        for q in form.QUESTIONS:
+            self.assertIn(f'name="{q["key"]}"', page, q['key'])
+            self.assertIn(htmllib.escape(q['label'], quote=True), page, q['key'])
+            for option in q.get('options', ()):
+                self.assertIn(htmllib.escape(option, quote=True), page, (q['key'], option))
+        self.assertIn('name="declaration_accepted"', page)
+
+    def test_the_partner_form_asks_for_no_bank_or_identity_details(self):
+        import re
+        page = (ROOT / 'deploy/vps/landing/partners.html').read_text(encoding='utf-8')
+        names = {n.lower() for n in re.findall(r'<(?:input|select|textarea)[^>]*\bname="([^"]+)"', page)}
+        self.assertIn('full_name', names)
+        for forbidden in ('bank', 'account', 'bvn', 'nin', 'birth', 'dob', 'password', 'passport', 'id_number', 'salary'):
+            self.assertFalse([n for n in names if forbidden in n], forbidden)
+
+    def test_the_committed_partner_page_is_up_to_date_with_its_source_and_questions(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('build_partners_page', ROOT / 'scripts/build_partners_page.py')
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        committed = (ROOT / 'deploy/vps/landing/partners.html').read_text(encoding='utf-8').replace('\r\n', '\n')
+        self.assertEqual(builder.build(), committed,
+                         'partners.html is out of date: run python scripts/build_partners_page.py')
+
+    def test_the_partner_page_shows_the_consent_wording_that_is_recorded(self):
+        import html as htmllib
+        import sys
+        sys.path.insert(0, str(ROOT))
+        import affiliate_application as form
+        page = (ROOT / 'deploy/vps/landing/partners.html').read_text(encoding='utf-8')
+        self.assertIn(htmllib.escape(form.CONSENT_APPLICANT, quote=True), page)
+        self.assertIn(htmllib.escape(form.DECLARATION_APPLICANT, quote=True), page)
+        self.assertIn('href="/privacy#partners"', page)
+        self.assertIn('name="consent_accepted"', page)
+
+    def test_the_privacy_policy_covers_partner_applicants(self):
+        import re
+        policy = (ROOT / 'deploy/vps/landing/privacy.html').read_text(encoding='utf-8')
+        self.assertIn('<section id="partners">', policy)
+        self.assertIn('href="#partners"', policy)                    # in the contents list
+        for phrase in ('withdraw your consent', 'privacy@cooperativems.com', 'When someone applies for you',
+                       'do not ask for bank details'):
+            self.assertIn(phrase, policy)
+        self.assertEqual(re.findall(r'<h2>(\d+)\.', policy), [str(n) for n in range(1, 16)])   # sections 1 to 15, in order
+
     def test_the_partner_page_structured_data_is_valid_json_and_matches_the_visible_faq(self):
         import json, re
         html = (ROOT / 'deploy/vps/landing/partners.html').read_text(encoding='utf-8')

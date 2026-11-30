@@ -1,37 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Become a CoopMS affiliate{% endblock %}
+{% block title %}Enter an application{% endblock %}
 {% block content %}
-<div class="container" style="max-width:720px">
-    <h2 class="mb-1">Become a CoopMS affiliate</h2>
-    <p class="text-muted">Introduce cooperative societies to CoopMS and earn a share of the
-        setup fee on every society that signs and pays.</p>
-
-    <div class="alert alert-light border small">
-        <strong>How it works.</strong> You apply here, our compliance team reviews your
-        application and interviews you, and successful applicants receive an appointment letter
-        with their affiliate code and terms of reference. You join the programme once you accept
-        those terms. You are never asked to pay anything to join, and nothing is paid for
-        recruiting other affiliates — earnings come only from cooperatives that buy the product.
-    </div>
+<div class="container" style="max-width:820px">
+    <h2 class="mb-1">Enter an application for someone</h2>
+    <p class="text-muted">Use this when someone applies by phone or in person and cannot fill in the form themselves. It asks
+        exactly the questions on the public partner page, and the application is reviewed like any other: nothing here appoints
+        anyone, and a code is only issued when you approve it on the affiliate register.</p>
 
     <div class="card"><div class="card-body">
-        <form method="post" class="row g-3">
-            <div class="col-md-6"><label class="form-label">Full name *</label>
-                <input class="form-control" name="full_name" required></div>
-            <div class="col-md-6"><label class="form-label">Email *</label>
-                <input class="form-control" type="email" name="email" required></div>
-            <div class="col-md-6"><label class="form-label">Phone</label>
-                <input class="form-control" name="phone"></div>
-            <div class="col-md-6"><label class="form-label">Referred by (affiliate code)</label>
-                <input class="form-control" name="referrer_code" placeholder="e.g. CML-AO1234"
-                       value="{{ request.args.get('ref', '') }}">
-                <div class="form-text">If an existing affiliate introduced you, put their code here.</div></div>
-            <div class="col-12"><label class="form-label">Tell us about yourself</label>
-                <textarea class="form-control" name="about" rows="4"
-                    placeholder="Your work, and the cooperative societies you already know."></textarea></div>
-            <div aria-hidden="true" style="position:absolute;left:-5000px;height:0;overflow:hidden">
-                <label>Leave this empty <input name="website" tabindex="-1" autocomplete="off"></label></div>
-            <div class="col-12"><button class="btn btn-primary">Submit application</button></div>
+        <form method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% include 'affiliates/_application_fields.html' %}
+            <button class="btn btn-primary">Send application</button>
+            <a class="btn btn-link" href="{{ url_for('affiliates.register') }}">Back to the register</a>
         </form>
     </div></div>
 </div>

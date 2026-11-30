@@ -86,6 +86,41 @@ refuses non-local hosts and other database names. Never target a production DB.
   routing: `python3 generate.py` then
   `docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile`.
 
+## The application questions
+
+The form asks **eleven questions, ten of them mandatory** (role, state, years with cooperatives, societies known,
+office held, access to decision-makers, sales experience, competing interest, previous removal, weekly time) plus an
+optional profile link and an optional free-text box. They are the ones that most help HQ decide; anything else is for
+the interview or for after approval. It deliberately asks for **no bank, identity-number or date-of-birth details**:
+those are collected after approval, with the appointment letter.
+
+- The questions live in one place, `affiliate_application.py`. The same list drives the public form, the form a team
+  lead or HQ staff fills in on someone's behalf, the server-side check (every choice must be one of the listed options,
+  required questions must be answered) and HQ's review screen.
+- HQ sees each applicant's answers on the affiliate register (open by default for new applications) and in the
+  new-application alert email, with a "Check before approving" list for answers worth a second look: another competing
+  product, a previous removal or bar, current office in a cooperative, or no experience and no network. These are prompts,
+  not decisions.
+- The public page is a static file generated from `scripts/partners_page/partners.src.html` and the question list. To
+  change the page text or the questions, edit those, then run `python scripts/build_partners_page.py`. A test fails if the
+  committed `partners.html` is out of date.
+
+### Data-protection consent
+
+- **Consent is explicit and recorded.** The applicant ticks a consent to CoopMS using their personal information as
+  described in the Privacy Policy (section 13, "Partner programme applicants and partners"), and a declaration that the
+  answers are true. The wording is in `affiliate_application.py`; each application stores the consent time, the notice
+  version, who gave it and how the application arrived. Change the wording, change `PRIVACY_NOTICE_VERSION`.
+- **Applications entered for someone.** A team lead (from "Onboard a new partner" on their statement page) or HQ staff
+  (the form at `/affiliates/apply` on the HQ host, staff only) can fill the application in for someone who cannot. They
+  confirm the applicant has read the policy and agreed. The applicant is emailed a confirmation that says who entered it
+  and how to object, and HQ sees how every application arrived and who confirmed the consent.
+- **Review and approval are the same on every route.** Whoever enters it, a new application is only ever `applied`: no
+  partner code, no acceptance link, not credited, until HQ reviews and approves it. A team lead's application is credited to
+  their team whatever else is typed.
+- **Open items for your lawyer:** the retention period for declined applications (a placeholder in section 13 of the
+  policy, so nothing is promised that is not yet enforced), and a review of the policy wording.
+
 ## Notifications
 
 | When | Who is emailed |

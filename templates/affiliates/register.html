@@ -40,7 +40,12 @@
             {% for a in affiliates %}
             <tr>
                 <td><strong>{{ a.full_name }}</strong>
-                    <div class="small text-muted">{{ a.email }}{% if a.phone %} · {{ a.phone }}{% endif %}</div></td>
+                    <div class="small text-muted">{{ a.email }}{% if a.phone %} · {{ a.phone }}{% endif %}</div>
+                    {% set flagged = applications.get(a.id) %}
+                    {% if flagged and flagged.flags and a.status in ('applied', 'approved') %}
+                    <div class="mt-1"><span class="badge bg-warning text-dark" title="{{ flagged.flags|join('; ') }}">
+                        <i class="fas fa-flag"></i> {{ flagged.flags|length }} to check</span></div>
+                    {% endif %}</td>
                 <td class="font-monospace">{{ a.code or '—' }}</td>
                 <td>{% if a.tier == 'lead' %}<span class="badge bg-dark">Team lead</span>
                     {% else %}<span class="badge bg-light text-dark">Member</span>{% endif %}</td>
@@ -66,7 +71,23 @@
                             data-bs-target="#act{{ a.id }}">Manage</button>
                 </td>
             </tr>
-            <tr class="collapse" id="act{{ a.id }}"><td colspan="8" class="bg-light">
+            <tr class="collapse{{ ' show' if a.status == 'applied' }}" id="act{{ a.id }}"><td colspan="8" class="bg-light">
+                {% set app = applications.get(a.id) %}
+                {% if app and app.rows %}
+                <div class="mb-3">
+                    <div class="fw-bold mb-1">Application answers</div>
+                    <div class="small text-muted mb-2">{{ app.route }}. {{ app.consent }}.</div>
+                    {% if app.flags %}
+                    <div class="small mb-2" style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px;color:#3c2a00"><div><strong>Check before approving</strong>
+                        <ul class="mb-0">{% for f in app.flags %}<li>{{ f }}</li>{% endfor %}</ul></div></div>
+                    {% endif %}
+                    <div class="row g-2 small">
+                        {% for question, answer in app.rows %}
+                        <div class="col-md-6"><span class="text-muted">{{ question }}</span><br><strong>{{ answer }}</strong></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
                 <div class="row g-3">
                     {% if a.status in ('applied', 'declined') %}
                     <div class="col-md-6">

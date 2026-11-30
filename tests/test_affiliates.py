@@ -57,9 +57,13 @@ class AffiliateTests(unittest.TestCase):
     # ── helpers ──────────────────────────────────────────────────────────────
 
     def _apply(self, name, email, referrer_code=''):
+        """Enter an application as HQ staff, with a full set of valid answers (every route asks the same questions)."""
+        import affiliate_application as form
+        answers = {q['key']: (q['options'][0] if q['type'] in ('select', 'radio') else 'Test answer')
+                   for q in form.QUESTIONS if q['required']}
         self.client.post('/affiliates/apply', data={
-            'full_name': name, 'email': email, 'phone': '08000000000',
-            'referrer_code': referrer_code}, follow_redirects=True)
+            'full_name': name, 'email': email, 'phone': '08000000000', 'referrer_code': referrer_code,
+            'consent_on_behalf': '1', 'declaration_accepted': '1', **answers}, follow_redirects=True)
         with self.app.app_context():
             return get_db().execute('SELECT * FROM affiliates WHERE email = ?', (email,)).fetchone()
 
@@ -588,7 +592,11 @@ class AffiliateTests(unittest.TestCase):
         real = self.client.post('/affiliates/statement', data={'email': aff['email']})
         fake = self.client.post('/affiliates/statement', data={'email': 'nobody@example.test'})
         self.assertEqual(real.status_code, fake.status_code)
-        self.assertEqual(real.data, fake.data, 'the reply must not differ for a real address')
+        # Pages carry a security token whose timestamp changes from second to second; everything else must match.
+        def without_token(page):
+            return re.sub(rb'[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}', b'TOKEN', page)
+        self.assertEqual(without_token(real.data), without_token(fake.data),
+                         'the reply must not differ for a real address')
         self.assertIn(b'Check your email', real.data)
         # A link was still only created for the real one.
         with self.app.app_context():

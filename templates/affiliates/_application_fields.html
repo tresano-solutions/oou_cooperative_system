@@ -1,0 +1,80 @@
+{# The application form, filled in on someone's behalf (by a team lead or by HQ staff).
+   The questions come from affiliate_application.py, the same list the public page and the server check use.
+   Needs: questions, sections, values, mode ('team' or 'staff'), consent_text, declaration_text, privacy_url. #}
+<fieldset class="mb-4">
+    <legend class="h6 fw-bold">The applicant's details</legend>
+    <div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="f-full_name">Full name *</label>
+            <input class="form-control" id="f-full_name" name="full_name" required maxlength="200" autocomplete="off"
+                   value="{{ values.get('full_name', '') }}"></div>
+        <div class="col-md-6"><label class="form-label" for="f-email">Email *</label>
+            <input class="form-control" id="f-email" type="email" name="email" required maxlength="200" autocomplete="off"
+                   value="{{ values.get('email', '') }}">
+            <div class="form-text">We email the applicant a confirmation, so this must be their own address.</div></div>
+        <div class="col-md-6"><label class="form-label" for="f-phone">Phone / WhatsApp *</label>
+            <input class="form-control" id="f-phone" name="phone" required maxlength="40" autocomplete="off"
+                   value="{{ values.get('phone', '') }}"></div>
+        {% if mode == 'staff' %}
+        <div class="col-md-6"><label class="form-label" for="f-referrer">Introduced by a partner (code)</label>
+            <input class="form-control" id="f-referrer" name="referrer_code" maxlength="60" autocomplete="off"
+                   placeholder="Optional" value="{{ values.get('referrer_code', '') }}">
+            <div class="form-text">If a partner introduced them, enter that partner's code.</div></div>
+        {% endif %}
+    </div>
+</fieldset>
+
+{% for section_key, section_title in sections %}
+<fieldset class="mb-4">
+    <legend class="h6 fw-bold">{{ section_title }}</legend>
+    <div class="row g-3">
+        {% for q in questions if q.section == section_key %}
+        {% set current = values.get(q.key, '') %}
+        {% if q.type == 'select' %}
+        <div class="col-md-6"><label class="form-label" for="f-{{ q.key }}">{{ q.label }}{% if q.required %} *{% endif %}</label>
+            <select class="form-select" id="f-{{ q.key }}" name="{{ q.key }}" {{ 'required' if q.required }}>
+                <option value="">Select one</option>
+                {% for option in q.options %}<option {{ 'selected' if current == option }}>{{ option }}</option>{% endfor %}
+            </select></div>
+        {% elif q.type == 'radio' %}
+        <div class="col-12" role="radiogroup" aria-labelledby="q-{{ q.key }}">
+            <div class="form-label fw-semibold mb-1" id="q-{{ q.key }}">{{ q.label }}{% if q.required %} *{% endif %}</div>
+            {% if q.help %}<div class="form-text mt-0 mb-1">{{ q.help }}</div>{% endif %}
+            <div class="d-flex flex-wrap gap-3">
+                {% for option in q.options %}
+                <div class="form-check"><input class="form-check-input" type="radio" name="{{ q.key }}" id="f-{{ q.key }}-{{ loop.index }}"
+                                               value="{{ option }}" {{ 'checked' if current == option }} {{ 'required' if q.required }}>
+                    <label class="form-check-label" for="f-{{ q.key }}-{{ loop.index }}">{{ option }}</label></div>
+                {% endfor %}
+            </div></div>
+        {% else %}
+        <div class="col-md-6"><label class="form-label" for="f-{{ q.key }}">{{ q.label }}{% if q.required %} *{% endif %}</label>
+            <input class="form-control" id="f-{{ q.key }}" name="{{ q.key }}" maxlength="{{ q.max }}" autocomplete="off"
+                   value="{{ current }}" {{ 'required' if q.required }}>
+            {% if q.help %}<div class="form-text">{{ q.help }}</div>{% endif %}</div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</fieldset>
+{% endfor %}
+
+<div class="mb-4">
+    <label class="form-label" for="f-about">Anything else worth knowing? <span class="text-muted">(optional)</span></label>
+    <textarea class="form-control" id="f-about" name="about" rows="3" maxlength="2000">{{ values.get('about', '') }}</textarea>
+</div>
+
+<div class="small mb-3" style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px;color:#3c2a00"><div>
+    <strong>The applicant must agree first.</strong> Please show or read them our
+    <a href="{{ privacy_url }}" target="_blank" rel="noopener">Privacy Policy</a> before you send this. We will email them a copy of the
+    confirmation, with a way to tell us if anything is wrong or if they want their information removed.
+</div></div>
+<div class="form-check mb-2">
+    <input class="form-check-input" type="checkbox" id="f-consent" name="consent_on_behalf" value="1" required>
+    <label class="form-check-label" for="f-consent">{{ consent_text }}</label>
+</div>
+<div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="f-declaration" name="declaration_accepted" value="1" required>
+    <label class="form-check-label" for="f-declaration">{{ declaration_text }}</label>
+</div>
+<div class="small text-muted mb-3">
+    Sending this does not appoint anyone. Every application is reviewed by CoopMS in the same way, whoever enters it.
+</div>

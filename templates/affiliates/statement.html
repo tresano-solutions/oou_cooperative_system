@@ -58,11 +58,19 @@
             <strong class="font-monospace">{{ affiliate.code }}</strong> is recorded for you. You can also give them the code to type on the form.</div>
     </div></div>
     {% endif %}
+    {% if token and affiliate.status == 'active' %}
+    <div class="card mb-3"><div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div><div class="fw-bold">Onboard a new partner</div>
+            <div class="small text-muted">Someone you know who cannot fill in the application themselves? You can fill it in with them.
+                CoopMS reviews every application in the same way.</div></div>
+        <a class="btn btn-outline-primary" href="{{ url_for('affiliates.onboard', token=token) }}">Start an application</a>
+    </div></div>
+    {% endif %}
     {% if held %}
-    <div class="alert alert-warning small">
+    <div class="small mb-3" style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px;color:#3c2a00"><div>
         <strong>₦{{ "{:,.2f}".format(held) }} is on hold</strong> while your appointment is suspended.
         It is released if your standing is restored.
-    </div>
+    </div></div>
     {% endif %}
     <div class="alert alert-light border small">
         You are paid on money the cooperative has actually paid, not on what has been invoiced.

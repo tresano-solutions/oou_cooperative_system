@@ -235,6 +235,27 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   .fbrand{ display:flex; align-items:center; gap:10px; color:#fff; font-weight:800; font-size:19px; margin-bottom:12px; }
   .fbot{ border-top:1px solid rgba(255,255,255,.1); padding-top:22px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:13px; }
 
+  /* Application questions */
+  .lead-form label{ align-content:start; }
+  .lead-form fieldset.q-section{ border:0; border-top:1px solid var(--line); padding:22px 0 4px; margin-top:22px; min-width:0; }
+  .lead-form fieldset.q-section:first-of-type{ border-top:0; margin-top:0; padding-top:0; }
+  .lead-form legend{ font-size:16px; font-weight:800; color:var(--head); letter-spacing:-.01em; text-transform:none; padding:0 0 14px; }
+  .q-list{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 14px; }
+  .q-list .wide{ grid-column:1/-1; }
+  .q{ display:grid; gap:8px; align-content:start; }
+  .q-label{ font-size:14.5px; font-weight:700; color:var(--head); line-height:1.4; }
+  .q-help{ font-size:12.5px; font-weight:500; color:var(--muted); margin-top:-4px; }
+  .choices{ display:flex; flex-wrap:wrap; gap:8px; }
+  .lead-form label.choice{ display:inline-flex; align-items:center; gap:9px; text-transform:none; letter-spacing:0; font-size:14.5px; font-weight:600; color:var(--body); background:#fff; border:1px solid var(--line2); border-radius:10px; padding:11px 14px; cursor:pointer; min-height:44px; }
+  .lead-form label.choice:hover{ border-color:var(--blue); }
+  .lead-form label.choice input{ width:auto; margin:0; accent-color:var(--blue); }
+  .lead-form label.choice:has(input:checked){ border-color:var(--blue); background:#eef2f9; color:var(--head); }
+  .lead-form label.choice:has(input:focus-visible){ outline:3px solid var(--accent); outline-offset:2px; }
+  .q.is-invalid .q-label{ color:#b42318; }
+  @media(max-width:700px){ .q-list{ grid-template-columns:1fr; } }
+
+  .lead-form .privacy-note{ margin-top:18px; padding:12px 14px; background:var(--mist); border:1px solid var(--line); border-radius:10px; font-size:13.5px; color:var(--body); }
+  .lead-form .privacy-note a,.lead-form .consent a{ color:var(--blue); font-weight:700; text-decoration:underline; }
   /* WhatsApp: the quickest way to reach a person */
   .wa-float{ position:fixed; right:18px; bottom:18px; z-index:60; display:inline-flex; align-items:center; gap:9px; background:#25d366; color:#062b17; font-weight:700; font-size:15px; padding:13px 18px; border-radius:999px; box-shadow:0 8px 22px rgba(6,43,23,.32); transition:transform .2s var(--motion-ease),box-shadow .2s ease; }
   .wa-float:hover{ transform:translateY(-2px); box-shadow:0 12px 26px rgba(6,43,23,.38); }
@@ -368,7 +389,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <p class="lead">A short, clear path. You see the terms before you accept anything.</p>
     </div>
     <div class="steps">
-      <div class="step"><div class="n"></div><h3>Apply</h3><p>Tell us a little about yourself using the form below.</p></div>
+      <div class="step"><div class="n"></div><h3>Apply</h3><p>Answer a few questions about yourself and the societies you know, using the form below.</p></div>
       <div class="step"><div class="n"></div><h3>We get to know you</h3><p>Our team reviews your application and arranges a short interview.</p></div>
       <div class="step"><div class="n"></div><h3>Accept your appointment</h3><p>You receive an appointment letter with your partner code and terms. You join once you accept them. Your team lead or the CoopMS partner team walks you through the details.</p></div>
       <div class="step"><div class="n"></div><h3>Introduce and track</h3><p>Bring cooperatives to CoopMS and follow each one on your private statement.</p></div>
@@ -439,42 +460,70 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 <section class="cta" id="apply">
   <div class="wrap">
     <h2>Apply to become a CoopMS partner</h2>
-    <p class="sub">Tell us a little about yourself. We review every application and will contact you to arrange an interview.</p>
+    <p class="sub">Answer a few questions so we can get to know you. We review every application and will contact you to arrange an interview. We do not ask for bank or identity details now; those come later, only if you are approved.</p>
     <form id="partnerForm" class="lead-form" data-endpoint="/api/marketing/affiliate-applications" data-mailto="hello@cooperativems.com">
-      <div class="form-grid">
-        <label>Full name
-          <input name="full_name" autocomplete="name" required maxlength="200">
-        </label>
-        <label>Email
-          <input type="email" name="email" autocomplete="email" required maxlength="200">
-        </label>
-        <label>Phone / WhatsApp
-          <input name="phone" autocomplete="tel" required maxlength="40">
-        </label>
-        <label>Which describes you best?
-          <select name="role" required>
-            <option value="">Select one</option>
-            <option>Cooperative consultant or trainer</option>
-            <option>Auditor or accountant</option>
-            <option>Federation or union officer</option>
-            <option>HR, payroll or finance professional</option>
-            <option>Cooperative officer or member</option>
-            <option>Other</option>
-          </select>
-        </label>
-        <label class="full">Referred by a partner? <small>If someone introduced you to the programme, enter their partner code. Otherwise leave this empty.</small>
-          <input name="referrer_code" autocomplete="off" maxlength="60" placeholder="Optional">
-        </label>
-        <label class="full">Tell us about yourself
-          <textarea name="about" maxlength="2000" placeholder="Your work, and the kinds of cooperative societies you already know."></textarea>
-        </label>
-        <label class="hp" aria-hidden="true">Company website
-          <input name="company_website" tabindex="-1" autocomplete="off">
-        </label>
-      </div>
+      <fieldset class="q-section">
+        <legend>Your details</legend>
+        <div class="form-grid">
+          <label>Full name
+            <input name="full_name" autocomplete="name" required maxlength="200">
+          </label>
+          <label>Email
+            <input type="email" name="email" autocomplete="email" required maxlength="200">
+          </label>
+          <label>Phone / WhatsApp
+            <input name="phone" autocomplete="tel" required maxlength="40">
+          </label>
+          <label>Referred by a partner? <small>If someone introduced you, enter their partner code. Otherwise leave this empty.</small>
+            <input name="referrer_code" autocomplete="off" maxlength="60" placeholder="Optional">
+          </label>
+        </div>
+      </fieldset>
+      <fieldset class="q-section">
+        <legend>About you</legend>
+        <div class="q-list">
+          <label class="q">Which describes you best?<select name="role" required><option value="">Select one</option><option>Cooperative consultant or trainer</option><option>Auditor or accountant</option><option>Federation or union officer</option><option>HR, payroll or finance professional</option><option>Cooperative officer or member</option><option>Other</option></select></label>
+          <label class="q">Which state are you based in?<select name="state" required><option value="">Select one</option><option>Abia</option><option>Adamawa</option><option>Akwa Ibom</option><option>Anambra</option><option>Bauchi</option><option>Bayelsa</option><option>Benue</option><option>Borno</option><option>Cross River</option><option>Delta</option><option>Ebonyi</option><option>Edo</option><option>Ekiti</option><option>Enugu</option><option>Federal Capital Territory</option><option>Gombe</option><option>Imo</option><option>Jigawa</option><option>Kaduna</option><option>Kano</option><option>Katsina</option><option>Kebbi</option><option>Kogi</option><option>Kwara</option><option>Lagos</option><option>Nasarawa</option><option>Niger</option><option>Ogun</option><option>Ondo</option><option>Osun</option><option>Oyo</option><option>Plateau</option><option>Rivers</option><option>Sokoto</option><option>Taraba</option><option>Yobe</option><option>Zamfara</option><option>Outside Nigeria</option></select></label>
+          <label class="q">LinkedIn or website <small>Optional. Helps us get to know you.</small><input name="profile_link" maxlength="200" autocomplete="off"></label>
+        </div>
+      </fieldset>
+      <fieldset class="q-section">
+        <legend>Your experience with cooperatives</legend>
+        <div class="q-list">
+          <div class="q wide" role="radiogroup" aria-labelledby="q-years_with_coops"><div class="q-label" id="q-years_with_coops">How long have you worked with cooperative societies?</div><div class="choices"><label class="choice"><input type="radio" name="years_with_coops" value="Not yet" required><span>Not yet</span></label><label class="choice"><input type="radio" name="years_with_coops" value="Under 2 years" required><span>Under 2 years</span></label><label class="choice"><input type="radio" name="years_with_coops" value="2 to 5 years" required><span>2 to 5 years</span></label><label class="choice"><input type="radio" name="years_with_coops" value="5 to 10 years" required><span>5 to 10 years</span></label><label class="choice"><input type="radio" name="years_with_coops" value="More than 10 years" required><span>More than 10 years</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-societies_known"><div class="q-label" id="q-societies_known">How many cooperative societies do you know personally?</div><div class="choices"><label class="choice"><input type="radio" name="societies_known" value="None yet" required><span>None yet</span></label><label class="choice"><input type="radio" name="societies_known" value="1 to 5" required><span>1 to 5</span></label><label class="choice"><input type="radio" name="societies_known" value="6 to 20" required><span>6 to 20</span></label><label class="choice"><input type="radio" name="societies_known" value="21 to 50" required><span>21 to 50</span></label><label class="choice"><input type="radio" name="societies_known" value="More than 50" required><span>More than 50</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-coop_office"><div class="q-label" id="q-coop_office">Do you hold, or have you held, office in a cooperative society?</div><div class="choices"><label class="choice"><input type="radio" name="coop_office" value="Yes, I hold office now" required><span>Yes, I hold office now</span></label><label class="choice"><input type="radio" name="coop_office" value="Yes, in the past" required><span>Yes, in the past</span></label><label class="choice"><input type="radio" name="coop_office" value="No" required><span>No</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-decision_access"><div class="q-label" id="q-decision_access">Can you reach the officers who decide on new systems?</div><div class="choices"><label class="choice"><input type="radio" name="decision_access" value="Yes, directly" required><span>Yes, directly</span></label><label class="choice"><input type="radio" name="decision_access" value="Through people I know" required><span>Through people I know</span></label><label class="choice"><input type="radio" name="decision_access" value="Not yet" required><span>Not yet</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-sales_experience"><div class="q-label" id="q-sales_experience">Have you introduced or sold services or software to organisations before?</div><div class="choices"><label class="choice"><input type="radio" name="sales_experience" value="No" required><span>No</span></label><label class="choice"><input type="radio" name="sales_experience" value="A little" required><span>A little</span></label><label class="choice"><input type="radio" name="sales_experience" value="Yes, regularly" required><span>Yes, regularly</span></label></div></div>
+        </div>
+      </fieldset>
+      <fieldset class="q-section">
+        <legend>Fit and availability</legend>
+        <div class="q-list">
+          <div class="q wide" role="radiogroup" aria-labelledby="q-competing_interest"><div class="q-label" id="q-competing_interest">Do you work for, advise or earn from another cooperative software or accounting product?</div><div class="choices"><label class="choice"><input type="radio" name="competing_interest" value="No" required><span>No</span></label><label class="choice"><input type="radio" name="competing_interest" value="Yes" required><span>Yes</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-previous_removal"><div class="q-label" id="q-previous_removal">Have you ever been removed or barred from a cooperative society, professional body or sales agency?</div><div class="q-help">If you answer yes, we will ask you about it at the interview.</div><div class="choices"><label class="choice"><input type="radio" name="previous_removal" value="No" required><span>No</span></label><label class="choice"><input type="radio" name="previous_removal" value="Yes" required><span>Yes</span></label></div></div>
+          <div class="q wide" role="radiogroup" aria-labelledby="q-hours_per_week"><div class="q-label" id="q-hours_per_week">How much time could you give each week?</div><div class="choices"><label class="choice"><input type="radio" name="hours_per_week" value="Under 5 hours" required><span>Under 5 hours</span></label><label class="choice"><input type="radio" name="hours_per_week" value="5 to 10 hours" required><span>5 to 10 hours</span></label><label class="choice"><input type="radio" name="hours_per_week" value="10 to 20 hours" required><span>10 to 20 hours</span></label><label class="choice"><input type="radio" name="hours_per_week" value="More than 20 hours" required><span>More than 20 hours</span></label></div></div>
+        </div>
+      </fieldset>
+      <fieldset class="q-section">
+        <legend>In your own words</legend>
+        <div class="form-grid">
+          <label class="full">Anything else you would like us to know? <small>Optional.</small>
+            <textarea name="about" maxlength="2000" placeholder="For example, why you would like to be a partner."></textarea>
+          </label>
+          <label class="hp" aria-hidden="true">Company website
+            <input name="company_website" tabindex="-1" autocomplete="off">
+          </label>
+        </div>
+      </fieldset>
+      <div class="privacy-note">We collect this information only to assess your application and, if you are approved, to run the partner programme. <a href="/privacy#partners" target="_blank" rel="noopener">Read how we use and protect it</a>.</div>
       <label class="consent">
         <input type="checkbox" name="consent_accepted" value="1" required>
-        <span>I agree that CoopMS may contact me about my application and, if I am approved, about the partner programme.</span>
+        <span>I consent to CoopMS collecting and using my personal information, as described in the Privacy Policy, to assess my application, contact me about it and, if I am approved, to run the partner programme. I understand I can withdraw this consent at any time. <a href="/privacy#partners" target="_blank" rel="noopener">Privacy Policy</a></span>
+      </label>
+      <label class="consent">
+        <input type="checkbox" name="declaration_accepted" value="1" required>
+        <span>I confirm that the answers I have given are true to the best of my knowledge.</span>
       </label>
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">Apply to become a partner <svg class="ic"><use href="#i-arrow"/></svg></button>
@@ -535,8 +584,27 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     }
     form.addEventListener('submit', async function(event){
       event.preventDefault();
-      const payload = Object.fromEntries(new FormData(form).entries());
+      form.querySelectorAll('.q.is-invalid').forEach(function(q){ q.classList.remove('is-invalid'); });
+      const missing = Array.from(form.querySelectorAll('[data-multi][data-required]')).find(function(group){
+        return !group.querySelector('input:checked');
+      });
+      if(missing){
+        missing.classList.add('is-invalid');
+        missing.scrollIntoView({block:'center', behavior:'smooth'});
+        setStatus('Please answer: ' + missing.querySelector('.q-label').textContent, 'err');
+        return;
+      }
+      const payload = {};
+      new FormData(form).forEach(function(value, key){
+        payload[key] = (key in payload) ? [].concat(payload[key], value) : value;
+      });
+      // Tick-box groups always travel as lists, even with one tick.
+      form.querySelectorAll('[data-multi]').forEach(function(group){
+        const key = group.dataset.multi;
+        payload[key] = payload[key] === undefined ? [] : [].concat(payload[key]);
+      });
       payload.consent_accepted = form.querySelector('[name="consent_accepted"]').checked ? '1' : '';
+      payload.declaration_accepted = form.querySelector('[name="declaration_accepted"]').checked ? '1' : '';
       setStatus('Sending your application...', '');
       try{
         const response = await fetch(form.dataset.endpoint, {

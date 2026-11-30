@@ -1415,6 +1415,17 @@ def init_db():
     # The acceptance link in the appointment letter stops working after a while;
     # re-sending the letter issues a fresh link.
     _add_col(db, 'affiliates', 'accept_token_expires_at', 'TIMESTAMP')
+    # What the applicant told us on the public form (JSON, see affiliate_application.py).
+    _add_col(db, 'affiliates', 'application_answers', 'TEXT')
+    # Data-protection record: consent to process the applicant's personal information, kept with the
+    # exact notice version they agreed to, and how the application reached us ('website', 'team' when a
+    # team lead filled it in, 'staff' when HQ did) and who submitted it.
+    _add_col(db, 'affiliates', 'privacy_consent_at', 'TIMESTAMP')
+    _add_col(db, 'affiliates', 'privacy_consent_by', 'TEXT')
+    _add_col(db, 'affiliates', 'privacy_consent_version', 'TEXT')
+    _add_col(db, 'affiliates', 'submitted_via', 'TEXT')
+    _add_col(db, 'affiliates', 'submitted_by_affiliate_id', 'INTEGER')
+    _add_col(db, 'affiliates', 'submitted_by_user_id', 'INTEGER')
     db.execute("UPDATE affiliates SET accept_token_expires_at = ? "
                "WHERE status = 'approved' AND accept_token_expires_at IS NULL",
                (datetime.now() + timedelta(days=14),))

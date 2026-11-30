@@ -30,6 +30,8 @@ from blueprints.marketing import marketing_hq_enabled
 from blueprints.hq_billing import (hq_admin_required, setup_paid, setup_charged,
                                    SETUP_ITEM_TYPE)
 from utils import audit, client_ip, throttle
+import affiliate_application as application_form
+from affiliate_application import APPLICANT_ROLES
 
 affiliates_bp = Blueprint('affiliates', __name__)
 
@@ -207,56 +209,132 @@ MOU_TERMS = [
 
 # ── Public: apply to join ────────────────────────────────────────────────────
 
+THANKS = ('Thank you. Your application has been received. Our team will review it and contact '
+          'you to arrange an interview.')
+ONBOARD_LIMIT, ONBOARD_WINDOW = 20, 60 * 60      # applications one affiliate may enter for others per hour
+
+
+def submit_application(db, data, via='website', helper=None, staff_user_id=None):
+    """Check and store one application, whichever way it arrived.
+
+    Every route follows the same rules: the same questions, the same consent and the same outcome,
+    which is that the application waits as 'applied' until HQ reviews it. Filling the form in for
+    someone (a team lead, or HQ staff) changes who gives the consent on their behalf, never whether
+    HQ checks and approves it.
+
+    via: 'website' (the applicant), 'team' (an active affiliate, `helper`, onboarding someone) or
+    'staff' (an HQ user, `staff_user_id`). Returns (result, problem): result is 'created' or
+    'duplicate'; problem is a sentence to show the person filling the form in.
+    """
+    assisted = via != 'website'
+    whose = "the applicant's" if assisted else 'your'
+    full_name = str(data.get('full_name') or '').strip()[:200]
+    email = str(data.get('email') or '').strip().lower()[:200]
+    if not full_name or not email or '@' not in email or '.' not in email.split('@')[-1]:
+        return None, f'Please give {whose} full name and a valid email address.'
+    phone = str(data.get('phone') or '').strip()[:40]
+    if len(re.sub(r'\D', '', phone)) < 7:
+        return None, f'Please give a phone or WhatsApp number we can reach {"the applicant" if assisted else "you"} on.'
+    if assisted:
+        if not data.get('consent_on_behalf'):
+            return None, 'Please confirm that the applicant has read the Privacy Policy and agreed to share their information.'
+    elif not data.get('consent_accepted'):
+        return None, 'Please tick the box to agree to CoopMS using your personal information as described in the Privacy Policy.'
+    if not data.get('declaration_accepted'):
+        return None, ('Please confirm that these are the answers the applicant gave.' if assisted
+                      else 'Please confirm that your answers are true to the best of your knowledge.')
+    answers, problem = application_form.validate(data)
+    if problem:
+        return None, problem
+    consent_by = ('applicant' if via == 'website'
+                  else f"affiliate:{helper['id']}" if via == 'team' else f"staff:{staff_user_id}")
+    # A team lead's introductions are credited to the lead, whatever else was typed.
+    referrer = helper['code'] if helper is not None else str(data.get('referrer_code') or '')
+    result = record_application(db, full_name, email, phone, referrer, str(data.get('about') or ''),
+                                role=answers.get('role', ''), answers=answers, via=via,
+                                submitted_by_affiliate=helper['id'] if helper is not None else None,
+                                submitted_by_user=staff_user_id, consent_by=consent_by)
+    return result, None
+
+
+def _form_context(mode, values):
+    """What the shared application form needs, for the HQ-staff and team-onboarding pages."""
+    return {'mode': mode, 'values': values, 'questions': application_form.QUESTIONS,
+            'sections': application_form.SECTIONS,
+            'consent_text': application_form.CONSENT_ON_BEHALF,
+            'declaration_text': application_form.DECLARATION_ON_BEHALF,
+            'privacy_url': f"{_public_site()}/privacy#partners"}
+
+
 @affiliates_bp.route('/affiliates/apply', methods=['GET', 'POST'])
-@public_route
-@csrf.exempt
+@hq_admin_required
 def apply():
-    """Open application. Nothing here grants membership — compliance reviews and
-    interviews every applicant, and only an accepted appointment activates them."""
+    """HQ staff entering an application on someone's behalf, for example after a phone call.
+
+    The same questions, consent and review as every other route. Nothing here grants membership.
+    """
+    from werkzeug.datastructures import MultiDict
     db = get_db()
-    if request.method == 'GET':
-        return render_template('affiliates/apply.html')
-
-    thanks = ('Thank you — your application has been received. Our compliance team will '
-              'review it and contact you to arrange an interview.')
-    if throttle(f'affiliate_apply:{client_ip()}', APPLY_LIMIT, APPLY_WINDOW):
-        flash('Too many applications from this connection. Please try again later.', 'warning')
-        return render_template('affiliates/apply.html'), 429
-    if (request.form.get('website') or '').strip():
-        # Only a script fills the hidden field. Reply as if it worked and keep nothing.
-        flash(thanks, 'success')
+    if request.method == 'POST':
+        result, problem = submit_application(db, request.form, via='staff', staff_user_id=current_user.id)
+        if problem:
+            flash(problem, 'danger')
+            return render_template('affiliates/apply.html', **_form_context('staff', request.form)), 400
+        flash('Application recorded. It now waits for review like any other, and the applicant has been '
+              'emailed a copy of the confirmation.', 'success')
         return redirect(url_for('affiliates.apply'))
-
-    full_name = (request.form.get('full_name') or '').strip()[:200]
-    email = (request.form.get('email') or '').strip().lower()[:200]
-    if not full_name or not email or '@' not in email:
-        flash('Please give your full name and a valid email address.', 'danger')
-        return render_template('affiliates/apply.html'), 400
-    record_application(db, full_name, email, request.form.get('phone'),
-                       request.form.get('referrer_code'), request.form.get('about'))
-    flash(thanks, 'success')
-    return redirect(url_for('affiliates.apply'))
+    return render_template('affiliates/apply.html', **_form_context('staff', MultiDict()))
 
 
-# What an applicant can say they do, shown on the public partner page. Only these
-# values are kept; anything else is ignored.
-APPLICANT_ROLES = (
-    'Cooperative consultant or trainer',
-    'Auditor or accountant',
-    'Federation or union officer',
-    'Cooperative officer or member',
-    'HR, payroll or finance professional',
-    'Other',
-)
+def describe_submission(aff, submitter_name=None):
+    """(how it arrived, the consent record) as sentences, for HQ."""
+    via = aff['submitted_via'] or 'website'
+    if via == 'team':
+        route = f"Entered by {submitter_name or 'a partner'} on the applicant's behalf"
+    elif via == 'staff':
+        route = "Entered by CoopMS staff on the applicant's behalf"
+    else:
+        route = 'Submitted by the applicant on the website'
+    if not aff['privacy_consent_at']:
+        return route, 'No consent record: this application was entered before consent was recorded'
+    given = aff['privacy_consent_by'] or ''
+    if given.startswith('affiliate:'):
+        by = f"confirmed for the applicant by {submitter_name or 'the partner who entered it'}"
+    elif given.startswith('staff:'):
+        by = 'confirmed for the applicant by CoopMS staff'
+    else:
+        by = 'given by the applicant'
+    return route, (f"Consent to process personal data recorded {str(aff['privacy_consent_at'])[:10]} "
+                   f"(notice {aff['privacy_consent_version'] or 'unknown'}), {by}")
 
 
-def record_application(db, full_name, email, phone='', referrer_code='', about='', role=''):
+def application_view(aff):
+    """What HQ reads when deciding: the answers, in form order, and anything worth a second look."""
+    try:
+        answers = json.loads(aff['application_answers']) if aff['application_answers'] else {}
+    except (TypeError, ValueError):
+        answers = {}
+    try:
+        submitter = aff['submitter_name']
+    except (KeyError, IndexError):
+        submitter = None
+    route, consent = describe_submission(aff, submitter)
+    return {'rows': application_form.summary(answers), 'flags': application_form.flags(answers),
+            'route': route, 'consent': consent}
+
+
+def record_application(db, full_name, email, phone='', referrer_code='', about='', role='', answers=None,
+                       via='website', submitted_by_affiliate=None, submitted_by_user=None, consent_by='applicant'):
     """Store one application and report whether it was new.
 
     Nothing here grants membership: compliance reviews and interviews every applicant,
-    and only an accepted appointment activates them. An email that has already applied
-    is not stored twice, and the caller must reply exactly as for a new one so a form
-    cannot be used to find out who has applied.
+    and only an accepted appointment activates them, whichever route the application took.
+    An email that has already applied is not stored twice, and the caller must reply exactly
+    as for a new one so a form cannot be used to find out who has applied.
+
+    The consent to process the applicant's personal data is recorded with the exact notice
+    version agreed, who gave it (the applicant, or the person filling the form in for them)
+    and how the application arrived.
     """
     email = (email or '').strip().lower()[:200]
     if db.execute('SELECT 1 FROM affiliates WHERE email = ?', (email,)).fetchone():
@@ -268,14 +346,18 @@ def record_application(db, full_name, email, phone='', referrer_code='', about='
         about = (f'Describes themselves as: {role}. ' + about).strip()
     db.execute(
         'INSERT INTO affiliates (full_name, email, phone, tier, status, recruited_by, '
-        ' parent_id, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        ' parent_id, notes, application_answers, privacy_consent_at, privacy_consent_by, '
+        ' privacy_consent_version, submitted_via, submitted_by_affiliate_id, submitted_by_user_id) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         ((full_name or '').strip()[:200], email, (phone or '').strip()[:40], TIER_MEMBER, STATUS_APPLIED,
          recruiter['id'] if recruiter else None,
          # A member's recruit joins that member's own team lead until the
          # recruiter is promoted and forms a team of their own.
          (recruiter['id'] if recruiter and recruiter['tier'] == TIER_LEAD
           else (recruiter['parent_id'] if recruiter else None)),
-         about))
+         about, json.dumps(answers, ensure_ascii=False) if answers else None,
+         datetime.now(), consent_by, application_form.PRIVACY_NOTICE_VERSION, via,
+         submitted_by_affiliate, submitted_by_user))
     new_id = last_insert_id(db)
     db.commit()
     try:
@@ -297,21 +379,14 @@ def apply_api():
     """
     db = get_db()
     data = request.get_json(silent=True) or request.form.to_dict()
-    thanks = ('Thank you. Your application has been received. Our team will review it '
-              'and contact you to arrange an interview.')
     if throttle(f'affiliate_apply:{client_ip()}', APPLY_LIMIT, APPLY_WINDOW):
         return jsonify(ok=False, error='Too many applications from this connection. Please try again later.'), 429
     if str(data.get('company_website') or data.get('website') or '').strip():
-        return jsonify(ok=True, message=thanks)          # a script filled the hidden field; keep nothing
-    full_name = str(data.get('full_name') or '').strip()[:200]
-    email = str(data.get('email') or '').strip().lower()[:200]
-    if not full_name or not email or '@' not in email or '.' not in email.split('@')[-1]:
-        return jsonify(ok=False, error='Please give your full name and a valid email address.'), 400
-    if not data.get('consent_accepted'):
-        return jsonify(ok=False, error='Please tick the box to let us contact you about your application.'), 400
-    record_application(db, full_name, email, str(data.get('phone') or ''), str(data.get('referrer_code') or ''),
-                       str(data.get('about') or ''), str(data.get('role') or ''))
-    return jsonify(ok=True, message=thanks)
+        return jsonify(ok=True, message=THANKS)          # a script filled the hidden field; keep nothing
+    result, problem = submit_application(db, data, via='website')
+    if problem:
+        return jsonify(ok=False, error=problem), 400
+    return jsonify(ok=True, message=THANKS)
 
 
 # ── Public: accept the appointment ───────────────────────────────────────────
@@ -457,9 +532,25 @@ def notify_application(db, affiliate_id):
     if not aff:
         return
     name = escape(aff['full_name'])
+    helper = (db.execute('SELECT full_name FROM affiliates WHERE id = ?', (aff['submitted_by_affiliate_id'],)).fetchone()
+              if aff['submitted_by_affiliate_id'] else None)
+    assisted_html = ''
+    if (aff['submitted_via'] or '') == 'team' and helper:
+        assisted_html = (f'<p style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px">'
+                         f'This application was entered for you by <strong>{escape(helper["full_name"])}</strong>, a CoopMS '
+                         'partner, with your agreement. If that is not right, or you would like your information removed, '
+                         f'please write to <a href="mailto:{escape(support_email())}">{escape(support_email())}</a> and '
+                         'we will act on it.</p>')
+    elif (aff['submitted_via'] or '') == 'staff':
+        assisted_html = ('<p style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px">'
+                         'This application was entered for you by a member of the CoopMS team, with your agreement. If that '
+                         'is not right, or you would like your information removed, please write to '
+                         f'<a href="mailto:{escape(support_email())}">{escape(support_email())}</a>.</p>')
+    privacy_url = f"{_public_site()}/privacy#partners"
     _deliver(aff['email'], 'We received your CoopMS partner application', f"""
       <p>Hello {name},</p>
       <p>Thank you for applying to become a CoopMS partner. We have received your application.</p>
+      {assisted_html}
       <p><strong>What happens next</strong></p>
       <ol>
         <li>Our team reviews your application.</li>
@@ -469,10 +560,27 @@ def notify_application(db, affiliate_id):
       </ol>
       <p>There is no fee at any stage. If you have a question, <a href="{escape(support_whatsapp_url())}">message us
          on WhatsApp</a> or write to <a href="mailto:{escape(support_email())}">{escape(support_email())}</a>.</p>
+      <p style="color:#475569;font-size:13px">We use the information in your application only to assess it and, if you
+         are approved, to run the partner programme, as set out in our
+         <a href="{escape(privacy_url)}">Privacy Policy</a>. You can withdraw your consent at any time by writing to us.</p>
       <p>Regards,<br><strong>The CoopMS Team</strong></p>""")
 
     recruiter = (db.execute('SELECT full_name, code FROM affiliates WHERE id = ?', (aff['recruited_by'],)).fetchone()
                  if aff['recruited_by'] else None)
+    route_text, consent_text = describe_submission(aff, helper['full_name'] if helper else None)
+    view = application_view(aff)
+    flags_html = ''
+    if view['flags']:
+        flags_html = ('<div style="background:#fff8e1;border:1px solid #f4b51c;border-radius:8px;padding:12px 16px;margin:16px 0">'
+                      '<strong>Check before approving</strong><ul style="margin:6px 0 0">'
+                      + ''.join(f'<li>{escape(f)}</li>' for f in view['flags']) + '</ul></div>')
+    answers_html = ''
+    if view['rows']:
+        answers_html = ('<p><strong>Their answers</strong></p><table cellpadding="5" cellspacing="0" '
+                        'style="border-collapse:collapse;font-size:14px">'
+                        + ''.join(f'<tr><td style="color:#475569;border-bottom:1px solid #e2e8f0">{escape(q)}</td>'
+                                  f'<td style="border-bottom:1px solid #e2e8f0"><strong>{escape(a)}</strong></td></tr>'
+                                  for q, a in view['rows']) + '</table>')
     _alert_hq(db, f"Affiliate application to review: {aff['full_name']}", f"""
       <h2>New partner application</h2>
       <p>Someone has applied to join the CoopMS affiliate programme. <strong>Approval is required</strong>
@@ -482,8 +590,12 @@ def notify_application(db, affiliate_id):
         <tr><td><strong>Email</strong></td><td>{escape(aff['email'])}</td></tr>
         <tr><td><strong>Phone</strong></td><td>{escape(aff['phone'] or '')}</td></tr>
         <tr><td><strong>Referred by</strong></td><td>{escape(recruiter['full_name'] + ' (' + recruiter['code'] + ')') if recruiter else 'Nobody recorded'}</td></tr>
+        <tr><td><strong>How it arrived</strong></td><td>{escape(route_text)}</td></tr>
+        <tr><td><strong>Consent</strong></td><td>{escape(consent_text)}</td></tr>
       </table>
-      <p><strong>About them</strong><br>{escape(aff['notes'] or 'Nothing written.')}</p>
+      {flags_html}
+      {answers_html}
+      <p><strong>In their own words</strong><br>{escape(aff['notes'] or 'Nothing written.')}</p>
       <p><strong>Next:</strong> review the application, arrange the interview, then approve or decline it.</p>
       {_button(_hq_register_url(), 'Review in HQ')}""")
 
@@ -578,10 +690,11 @@ def register():
         where, params = 'WHERE a.status = ?', [status]
     rows = db.execute(f'''
         SELECT a.*, p.full_name AS lead_name, p.code AS lead_code,
-               r.full_name AS recruiter_name
+               r.full_name AS recruiter_name, h.full_name AS submitter_name
         FROM affiliates a
         LEFT JOIN affiliates p ON p.id = a.parent_id
         LEFT JOIN affiliates r ON r.id = a.recruited_by
+        LEFT JOIN affiliates h ON h.id = a.submitted_by_affiliate_id
         {where}
         ORDER BY CASE a.status WHEN 'applied' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,
                  a.full_name
@@ -593,6 +706,7 @@ def register():
     promotable = {a['id'] for a in rows if may_apply_for_promotion(db, a)}
     recruits = {a['id']: recruit_count(db, a['id']) for a in rows}
     return render_template('affiliates/register.html', affiliates=rows, counts=counts,
+                           applications={a['id']: application_view(a) for a in rows},
                            leads=leads, active_status=status, promotable=promotable,
                            recruits=recruits, threshold=PROMOTION_THRESHOLD,
                            base_url=_base_url())
@@ -1479,7 +1593,42 @@ def statement(token):
         return render_template('affiliates/statement-expired.html', why=why), 410 if why == 'expired' else 404
     ctx = statement_context(db, aff)
     db.commit()
-    return render_template('affiliates/statement.html', **ctx)
+    return render_template('affiliates/statement.html', token=token, **ctx)
+
+
+@affiliates_bp.route('/affiliates/statement/<token>/onboard', methods=['GET', 'POST'])
+@public_route
+@csrf.exempt
+def onboard(token):
+    """An active affiliate fills the application in for someone who cannot do it themselves.
+
+    The affiliate's private statement link is what proves who they are. The same questions, the same
+    consent (given on the applicant's behalf, and confirmed to the applicant by email) and the same
+    HQ review apply as on every other route; the application is credited to this affiliate's team.
+    """
+    from werkzeug.datastructures import MultiDict
+    db = get_db()
+    aff, why = _affiliate_for_token(db, token)
+    if not aff or aff['status'] != STATUS_ACTIVE:
+        db.commit()
+        reason = why if not aff else 'closed'
+        return render_template('affiliates/statement-expired.html', why=reason), 410 if reason == 'expired' else 404
+    if request.method == 'POST':
+        if throttle(f"affiliate_onboard:{aff['id']}", ONBOARD_LIMIT, ONBOARD_WINDOW):
+            flash('You have entered a lot of applications in the last hour. Please try again later.', 'warning')
+            return render_template('affiliates/onboard.html', affiliate=aff, token=token,
+                                   **_form_context('team', request.form)), 429
+        result, problem = submit_application(db, request.form, via='team', helper=aff)
+        if problem:
+            flash(problem, 'danger')
+            return render_template('affiliates/onboard.html', affiliate=aff, token=token,
+                                   **_form_context('team', request.form)), 400
+        flash('Application sent. The applicant has been emailed a confirmation, and our team will review it '
+              'and arrange an interview.', 'success')
+        return redirect(url_for('affiliates.statement', token=token))
+    db.commit()
+    return render_template('affiliates/onboard.html', affiliate=aff, token=token,
+                           **_form_context('team', MultiDict()))
 
 
 @affiliates_bp.route('/hq/affiliates/<int:aff_id>/statement')
