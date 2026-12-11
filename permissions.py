@@ -269,7 +269,8 @@ PERMISSIONS = [
                         'scheme rules (the President and Treasurer record supplier costs and payments; each '
                         'approval stage belongs to its own office).'),
         'default_roles': ('admin', 'treasurer', 'secretary'),
-        'endpoints': ('asset_schemes.manage', 'asset_schemes.staff_action', 'asset_schemes.confirm_receipt_officer'),
+        'endpoints': ('asset_schemes.manage', 'asset_schemes.staff_action', 'asset_schemes.confirm_receipt_officer',
+                      'asset_schemes.income_check'),
     },
     {
         'key': 'assets.inventory',

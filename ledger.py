@@ -844,6 +844,7 @@ REVERSAL_GUIDANCE = {
                          'member rather than one savings row, so it cannot be undone here.',
     'member_receipt':    'Reverse it from the member receipt screen.',
     'asset_procurement': 'Correct it from the asset scheme order so the procurement record and journal remain aligned.',
+    'asset_cash':        'Money paid to a member under the asset scheme started a loan; correct the loan and its asset order together, not the journal alone.',
     'asset_delivery_fee': 'Correct it from the asset scheme order so the delivery record and journal remain aligned.',
     'asset_inventory_reclass': 'It moved an asset purchase from expense to inventory; correct it from the asset scheme inventory page.',
     'asset_procurement_refund': 'A supplier refund belongs to a cancelled asset order; correct it from that order so the cancellation record and journal remain aligned.',

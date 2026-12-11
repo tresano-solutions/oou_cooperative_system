@@ -11,10 +11,11 @@ from asset_schemes import (CANCELLABLE_AFTER_PURCHASE, CANCELLABLE_BEFORE_PURCHA
                            delivery_cleared, delivery_dispatch_allowed, effective_annual_rate, finance_terms,
                            member_can_cancel, quote_expired, quote_expiry, schedule_snapshot)
 from asset_notifications import notify_asset_member, notify_asset_roles
-from asset_requests import AssetRequestError, check_item, check_terms, clean_preferences, create_request
+from asset_requests import (AssetRequestError, check_item, check_terms, clean_preferences, create_request,
+                            read_income)
 from asset_documents import (document_rows, ensure_asset_documents, render_asset_pdf,
                              update_asset_documents)
-from asset_fulfilment import activate_delivered_asset
+from asset_fulfilment import activate_delivered_asset, pay_member
 from database import for_update, get_db, last_insert_id
 from email_service import run_in_background
 from ledger import (FEE_INCOME, OPERATING_EXPENSES,
@@ -240,11 +241,14 @@ def apply(campaign_id):
             db.rollback()
             flash('That request was already submitted. Check "My requests" below.', 'info')
             return redirect(url_for('asset_schemes.catalogue'))
+        income = read_income(request.form)
+        route = ('cash' if request.form.get('preferred_route') == 'cash' and campaign['cash_option_enabled']
+                 else 'purchase')
         order_id, order_number = create_request(
             db, campaign=campaign, member=member, selected=selected, repayment_method=repayment_method,
             signature=request.form.get('signature_name', ''), user_id=current_user.id,
             username=current_user.username + (' (for the member)' if assisted.acting() else ''),
-            portal_url=_portal_url())
+            portal_url=_portal_url(), income=income, preferred_route=route)
         db.commit()
     except AssetRequestError as exc:
         db.rollback()
@@ -272,6 +276,13 @@ def order_detail(order_id):
     invoice, delivery_order = document_rows(db, order_id)
     template_staff = staff and (order['status'] != 'sourcing_quote' or can_manage_supplier_cost)
     own_order = staff and _acting_on_own_order(db, order)
+    figures = None
+    if staff:
+        borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
+        figures = asset_eligibility.affordability(db, borrower, order['monthly_repayment'],
+                                                  asset_eligibility.income_from_order(order), order['id'])
+    cash_allowed = db.execute('SELECT cash_option_enabled FROM asset_campaigns WHERE id=?',
+                              (order['campaign_id'],)).fetchone()
     officer_confirm_from, officer_confirm_block = ((None, '') if order['status'] != 'ready_for_receipt'
                                                    else _officer_confirm_rules(db, order))
     return render_template('asset_schemes/order.html', order=order, items=items, events=events,
@@ -289,7 +300,50 @@ def order_detail(order_id):
                                            if order['quote_status'] in ('quoted', 'accepted') else None),
                            can_manage_supplier_cost=can_manage_supplier_cost,
                            delivery_cleared=delivery_cleared(order), cash_accounts=cash_accounts,
-                           invoice=invoice, delivery_order=delivery_order)
+                           invoice=invoice, delivery_order=delivery_order, figures=figures,
+                           cash_allowed=bool(cash_allowed and cash_allowed['cash_option_enabled']))
+
+
+@asset_schemes.route('/asset-schemes/orders/<int:order_id>/income-check', methods=['POST'])
+@login_required
+@role_required('admin', 'treasurer', 'secretary')
+def income_check(order_id):
+    """An officer records the income figures they have confirmed. The recommendation is worked out
+    again from these; the decision stays with the approving officers."""
+    db = get_db(); order = _order(db, order_id, lock=True)
+    try:
+        if not order:
+            raise ValueError('Asset request not found.')
+        if _acting_on_own_order(db, order):
+            raise ValueError('You cannot check the income on your own request.')
+        if order['status'] in ('received', 'cancelled', 'rejected'):
+            raise ValueError('This request is closed.')
+        kind = request.form.get('income_type') or 'salary'
+        take_home = finite_float(request.form.get('verified_take_home') or 0)
+        net = finite_float(request.form.get('verified_net_pay') or 0) if kind == 'salary' else take_home
+        note = request.form.get('income_check_note', '').strip()
+        if kind not in ('salary', 'other') or take_home <= 0 or net <= 0:
+            raise ValueError("Enter last month's figures.")
+        if len(note) < 10:
+            raise ValueError('Say how you checked the figures (at least 10 characters).')
+        db.execute('''UPDATE asset_orders SET income_type=?,verified_net_pay=?,verified_take_home=?,
+            deductions_included=?,income_check_note=?,income_checked_by=?,income_checked_at=? WHERE id=?''',
+                   (kind, net, take_home, 1 if request.form.get('deductions_included') == '1' else 0, note,
+                    current_user.id, datetime.now(), order_id))
+        order = _order(db, order_id)
+        borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
+        status, reason = asset_eligibility.review(
+            db, borrower, order['monthly_repayment'], order['total_repayment'], order['repayment_method'],
+            exclude_order_id=order_id, income=asset_eligibility.income_from_order(order))
+        db.execute('UPDATE asset_orders SET eligibility_status=?,eligibility_reason=? WHERE id=?',
+                   (status, reason, order_id))
+        _event(db, order_id, order['approval_stage'], 'income_checked', note)
+        db.commit()
+        audit(db, 'ASSET_INCOME_CHECKED', 'asset_schemes', order['order_number'])
+        flash('Income recorded and the recommendation updated.', 'success')
+    except ValueError as exc:
+        db.rollback(); flash(str(exc), 'danger')
+    return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
 
 
 @asset_schemes.route('/asset-schemes/manage', methods=['GET', 'POST'])
@@ -331,6 +385,9 @@ def manage():
                  tenure, rate, methods, 1 if request.form.get('banner_enabled') == '1' else 0,
                  newsletter_enabled, frequency, request.form.get('newsletter_subject','').strip(),
                  request.form.get('newsletter_intro','').strip(), first_send, current_user.id))
+            if request.form.get('cash_option_enabled') == '1':
+                db.execute('UPDATE asset_campaigns SET cash_option_enabled=1 WHERE id=(SELECT MAX(id) FROM asset_campaigns '
+                           'WHERE created_by=?)', (current_user.id,))
             db.commit()
             flash('Asset scheme created.', 'success')
         except Exception as exc:
@@ -376,6 +433,8 @@ def update_campaign(campaign_id):
             next_send = datetime.now()
         if status != 'open' or not enabled:
             next_send = None
+        db.execute('UPDATE asset_campaigns SET cash_option_enabled=? WHERE id=?',
+                   (1 if request.form.get('cash_option_enabled') == '1' else 0, campaign_id))
         db.execute('''UPDATE asset_campaigns SET status=?,opens_at=?,closes_at=?,banner_enabled=?,
             newsletter_enabled=?,newsletter_frequency_days=?,newsletter_subject=?,newsletter_intro=?,
             newsletter_next_send_at=? WHERE id=?''',
@@ -612,8 +671,21 @@ def staff_action(order_id):
                 raise ValueError('Only the President/Admin or Treasurer may record supplier costs and issue a quote.')
             if order['status'] != 'sourcing_quote':
                 raise ValueError('This request is not awaiting a quote.')
-            supplier_cost = finite_float(request.form.get('quoted_supplier_cost'))
-            delivery = finite_float(request.form.get('quoted_delivery_fee') or 0)
+            route = request.form.get('fulfilment_route') or order['fulfilment_route'] or 'purchase'
+            if route not in {'purchase', 'cash'}:
+                raise ValueError('Choose whether the cooperative buys the item or pays the member.')
+            route_reason = request.form.get('route_reason', '').strip()
+            if route == 'cash':
+                allowed = db.execute('SELECT cash_option_enabled FROM asset_campaigns WHERE id=?',
+                                     (order['campaign_id'],)).fetchone()
+                if not allowed or not allowed['cash_option_enabled']:
+                    raise ValueError('This scheme does not allow money to be paid to members.')
+                if len(route_reason) < 10:
+                    raise ValueError('Say why paying the member is more practicable than buying (at least 10 characters).')
+                supplier_cost, delivery = None, 0.0     # the amount paid is the price: no supplier, no delivery
+            else:
+                supplier_cost = finite_float(request.form.get('quoted_supplier_cost'))
+                delivery = finite_float(request.form.get('quoted_delivery_fee') or 0)
             quote_items = db.execute(
                 'SELECT * FROM asset_order_items WHERE order_id=? ORDER BY id', (order_id,)
             ).fetchall()
@@ -647,6 +719,8 @@ def staff_action(order_id):
                 selling += unit_price * quantity
                 item_updates.append((name, brand, model, specification, warranty, unit_price, item_id))
             selling = round(selling, 2)
+            if route == 'cash':
+                supplier_cost = selling
             if selling <= 0 or supplier_cost <= 0 or selling < supplier_cost or delivery < 0:
                 raise ValueError('Enter valid supplier cost, selling price and delivery fee.')
             for values in item_updates:
@@ -657,15 +731,18 @@ def staff_action(order_id):
             valid_until = datetime.now() + timedelta(days=_setting_days(db, 'asset_quote_valid_days', 7))
             moved = db.execute('''UPDATE asset_orders SET status='awaiting_member_quote',quote_status='quoted',
                 selling_subtotal=?,interest_amount=?,total_repayment=?,monthly_repayment=?,
-                delivery_fee=?,procurement_cost=?,quote_note=?,quoted_at=?,quote_valid_until=? WHERE id=? AND status=?''',
+                delivery_fee=?,procurement_cost=?,quote_note=?,quoted_at=?,quote_valid_until=?,fulfilment_route=?,
+                route_reason=? WHERE id=? AND status=?''',
                 (selling, interest, total, monthly, delivery, supplier_cost,
-                 request.form.get('quote_note','').strip(), datetime.now(), valid_until, order_id, 'sourcing_quote')).rowcount
+                 request.form.get('quote_note','').strip(), datetime.now(), valid_until, route, route_reason,
+                 order_id, 'sourcing_quote')).rowcount
             if moved != 1:
                 raise ValueError('This request is no longer awaiting a quote.')
             # The request was assessed on the member's budget; now the real price is known, assess it again.
             borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
             eligibility, eligibility_reason = asset_eligibility.review(
-                db, borrower, monthly, total, order['repayment_method'], exclude_order_id=order_id)
+                db, borrower, monthly, total, order['repayment_method'], exclude_order_id=order_id,
+                income=asset_eligibility.income_from_order(order))
             db.execute('UPDATE asset_orders SET eligibility_status=?,eligibility_reason=? WHERE id=?',
                        (eligibility, eligibility_reason, order_id))
             _event(db, order_id, 'quote', 'quoted',
@@ -695,7 +772,27 @@ def staff_action(order_id):
                 if moved != 1:
                     raise ValueError('This request has already moved on.')
                 _event(db, order_id, stage, 'approved', comment)
+        elif action == 'pay_member':
+            if current_user.role not in {'admin', 'treasurer'}:
+                raise ValueError('Only the President/Admin or Treasurer may pay a member.')
+            account = request.form.get('cash_account', '').strip()
+            reference = request.form.get('cash_reference', '').strip()
+            if account not in {r['code'] for r in get_postable_cash_accounts(db)}:
+                raise ValueError('Select the bank or cash account the money was paid from.')
+            if not reference:
+                raise ValueError('Enter the payment reference.')
+            pay_member(db, order, account, reference, current_user.id, current_user.username)
+        elif action == 'purchase_receipt':
+            if order['fulfilment_route'] != 'cash' or order['status'] != 'received':
+                raise ValueError('Receipts are recorded after the member has been paid.')
+            note = request.form.get('receipt_note', '').strip()
+            if len(note) < 10:
+                raise ValueError('Describe the receipt: seller, amount and date (at least 10 characters).')
+            db.execute('UPDATE asset_orders SET purchase_receipt_note=?,purchase_receipt_at=? WHERE id=?',
+                       (note, datetime.now(), order_id))
+            _event(db, order_id, 'receipt', 'purchase_receipt', note)
         elif action == 'procured':
+            if order['fulfilment_route'] == 'cash': raise ValueError('This request is paid to the member, not bought.')
             if order['status'] != 'approved_for_procurement': raise ValueError('Final approval is required first.')
             if order['procurement_journal_id']: raise ValueError('Procurement was already posted.')
             cost = round(float(order['procurement_cost'] or 0), 2)
@@ -828,7 +925,8 @@ def staff_action(order_id):
             elif updated['approval_stage'] == 'president':
                 next_roles = ('admin',); next_label = 'President approval'
             else:
-                next_roles = ('admin', 'treasurer'); next_label = 'procurement'
+                next_roles = ('admin', 'treasurer')
+                next_label = 'payment to you' if updated['fulfilment_route'] == 'cash' else 'procurement'
             notify_asset_member(db, updated, 'Asset request moved forward',
                                 f'Your request passed {stage.title()} review and is now awaiting {next_label}.',
                                 'success', _portal_url())
@@ -844,6 +942,10 @@ def staff_action(order_id):
             notify_asset_member(db, updated, 'Your appliances have been procured',
                                 'The cooperative has purchased your approved items and is preparing them for delivery.',
                                 'success', _portal_url())
+        elif action == 'pay_member':
+            notify_asset_member(db, updated, 'Your asset money has been paid',
+                                'The cooperative has paid you the approved amount and your repayment plan is now '
+                                'active. Please give the office the receipt for what you buy.', 'success', _portal_url())
         elif action == 'dispatch':
             notify_asset_member(db, updated, 'Your appliances are ready',
                                 'Your items are ready for collection or delivery. Confirm receipt in CoopMS only after you receive them.',
@@ -964,10 +1066,13 @@ def accept_quote(order_id):
         invoice, delivery_order = ensure_asset_documents(db, order_id)
         _event(db, order_id, 'quote', 'accepted', 'Member accepted final selling price and repayment schedule')
         _event(db, order_id, 'documents', 'invoice_generated', invoice['invoice_number'])
-        _event(db, order_id, 'documents', 'delivery_order_generated', delivery_order['delivery_number'])
+        if delivery_order:
+            _event(db, order_id, 'documents', 'delivery_order_generated', delivery_order['delivery_number'])
         updated = _order(db, order_id)
         notify_asset_member(db, updated, 'Final quote accepted',
-                            f'Invoice {invoice["invoice_number"]} and delivery order {delivery_order["delivery_number"]} are ready. Your request is awaiting Secretary review; the loan begins only after you confirm delivery.',
+                            (f'Invoice {invoice["invoice_number"]} and delivery order {delivery_order["delivery_number"]} are ready. Your request is awaiting Secretary review; the loan begins only after you confirm delivery.'
+                             if delivery_order else
+                             f'Invoice {invoice["invoice_number"]} is ready. Your request is awaiting Secretary review; the loan begins when the money is paid to you.'),
                             'success', _portal_url())
         notify_asset_roles(db, updated, ('secretary',), 'Asset request awaiting Secretary review',
                            f'{updated["order_number"]} has been accepted by the member and requires your review.',

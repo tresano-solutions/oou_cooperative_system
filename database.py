@@ -925,6 +925,19 @@ def init_db():
     _add_col(db, 'asset_orders', 'quote_note', 'TEXT')
     _add_col(db, 'asset_orders', 'quoted_at', 'TIMESTAMP')
     _add_col(db, 'asset_orders', 'quote_accepted_at', 'TIMESTAMP')
+    # What the member told us they earned last month, and what an officer confirmed.
+    for column, kind in (('income_type', 'TEXT'), ('net_monthly_pay', 'REAL'), ('take_home_pay', 'REAL'),
+                         ('deductions_included', 'INTEGER DEFAULT 0'), ('verified_net_pay', 'REAL'),
+                         ('verified_take_home', 'REAL'), ('income_check_note', 'TEXT'),
+                         ('income_checked_by', 'INTEGER'), ('income_checked_at', 'TIMESTAMP'),
+                         # Cooperative buys the item, or gives the member the money to buy it.
+                         ('preferred_route', "TEXT DEFAULT 'purchase'"),
+                         ('fulfilment_route', "TEXT DEFAULT 'purchase'"), ('route_reason', 'TEXT'),
+                         ('cash_account', 'TEXT'), ('cash_reference', 'TEXT'), ('cash_journal_id', 'INTEGER'),
+                         ('cash_paid_at', 'TIMESTAMP'), ('purchase_receipt_note', 'TEXT'),
+                         ('purchase_receipt_at', 'TIMESTAMP')):
+        _add_col(db, 'asset_orders', column, kind)
+    _add_col(db, 'asset_campaigns', 'cash_option_enabled', 'INTEGER DEFAULT 0')
     db.execute(_adapt('''
         CREATE TABLE IF NOT EXISTS asset_order_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

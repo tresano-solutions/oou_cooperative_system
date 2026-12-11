@@ -74,6 +74,7 @@
         </div>
         <fieldset class="border rounded p-3 mb-3">
           <legend class="h6">Member promotion</legend>
+          <label class="d-block mb-2"><input type="checkbox" name="cash_option_enabled" value="1"> Allow paying members the money to buy for themselves, where that is more practicable</label>
           <label class="d-block mb-2"><input type="checkbox" name="banner_enabled" value="1" checked> Show campaign banner throughout the member portal</label>
           <label class="d-block mb-2"><input type="checkbox" name="newsletter_enabled" value="1" checked> Send periodic benefit-led newsletters</label>
           <label class="form-label" for="campaign_frequency">Email every</label>
@@ -109,6 +110,7 @@
               <div class="col-sm-4"><label class="form-label small">Status</label><select class="form-select form-select-sm" name="status">{% for value in ['draft','open','closed'] %}<option value="{{ value }}" {% if c.status == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></div>
               <div class="col-sm-4"><label class="form-label small">Opening date</label><input class="form-control form-control-sm" name="opens_at" type="date" value="{{ (c.opens_at|string)[:10] if c.opens_at else '' }}"></div>
               <div class="col-sm-4"><label class="form-label small">End date</label><input class="form-control form-control-sm" name="closes_at" type="date" value="{{ (c.closes_at|string)[:10] if c.closes_at else '' }}"></div>
+              <div class="col-12"><label class="d-block small"><input type="checkbox" name="cash_option_enabled" value="1" {% if c.cash_option_enabled %}checked{% endif %}> Allow paying members the money to buy for themselves</label></div>
               <div class="col-12"><label class="d-block small"><input type="checkbox" name="banner_enabled" value="1" {% if c.banner_enabled %}checked{% endif %}> Keep banner visible on member pages until the end date</label></div>
               <div class="col-12"><label class="d-block small"><input type="checkbox" name="newsletter_enabled" value="1" {% if c.newsletter_enabled %}checked{% endif %}> Send periodic member newsletters</label></div>
               <div class="col-sm-4"><label class="form-label small">Email frequency</label><select class="form-select form-select-sm" name="newsletter_frequency_days">{% for days in [7,14,30] %}<option value="{{ days }}" {% if c.newsletter_frequency_days == days %}selected{% endif %}>Every {{ days }} days</option>{% endfor %}</select></div>

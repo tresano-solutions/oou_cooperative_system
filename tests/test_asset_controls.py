@@ -475,49 +475,141 @@ class AssetControlTests(unittest.TestCase):
                 get_db().execute("UPDATE settings SET value='1300' WHERE key='asset_inventory_account'")
                 get_db().commit()
 
-    # -- affordability is looked at, and again on the real price -----------------------------------
-    def test_eligibility_review_lists_every_point_to_check(self):
+    # -- affordability: half of last month's pay must be left; officers decide ---------------------
+    def member_row(self, db):
+        return db.execute('SELECT * FROM members WHERE id=?', (self.member_id,)).fetchone()
+
+    def test_half_of_net_pay_must_be_left_after_the_repayment(self):
         import asset_eligibility
+        income = {'type': 'salary', 'net': 200000, 'take_home': 150000}
         with app.app_context():
             db = get_db()
-            member = db.execute('SELECT * FROM members WHERE id=?', (self.member_id,)).fetchone()
-            status, reason = asset_eligibility.review(db, member, 20000, 120000)
-            self.assertEqual(status, 'eligible')                    # 500,000 savings x 2 covers 120,000; 20,000 is well within salary
-            db.execute("""INSERT INTO loans (loan_number,member_id,amount,total_repayment,balance,tenure,status,
-                purpose,first_payment_date,disbursement_date) VALUES (?,?,900000,900000,900000,6,'active','Regular',?,?)""",
-                       (f'EL-{self.tag}', self.member_id, datetime.now() - timedelta(days=100),
-                        datetime.now() - timedelta(days=130)))
-            db.commit()
-            member = db.execute('SELECT * FROM members WHERE id=?', (self.member_id,)).fetchone()
-            status, reason = asset_eligibility.review(db, member, 20000, 120000)
+            ok = asset_eligibility.affordability(db, self.member_row(db), 40000, income)
+            too_much = asset_eligibility.affordability(db, self.member_row(db), 60000, income)
+            status, reason = asset_eligibility.review(db, self.member_row(db), 60000, 120000, income=income)
+        self.assertEqual((ok['passes'], ok['left'], ok['minimum'], ok['max_repayment']), (True, 110000, 100000, 50000))
+        self.assertFalse(too_much['passes'])
         self.assertEqual(status, 'review')
-        self.assertIn('of monthly salary', reason)                  # 150,000 + 20,000 on 300,000 a month
-        self.assertIn('in arrears', reason)
-        self.assertIn('savings support', reason)
+        self.assertTrue(reason.startswith('Recommendation: decline'))
 
-    def test_a_clean_member_is_eligible_with_an_hr_reminder_for_salary_deduction(self):
+    def test_a_trader_is_assessed_on_what_they_made_and_loans_are_subtracted(self):
         import asset_eligibility
+        income = {'type': 'other', 'net': 200000, 'take_home': 200000}
         with app.app_context():
             db = get_db()
-            member = db.execute('SELECT * FROM members WHERE id=?', (self.member_id,)).fetchone()
-            status, reason = asset_eligibility.review(db, member, 20000, 120000, 'salary_deduction')
-        self.assertEqual(status, 'eligible')
-        self.assertIn('confirm the deduction with HR', reason)
+            db.execute("""INSERT INTO loans (loan_number,member_id,amount,total_repayment,balance,tenure,status,
+                purpose,first_payment_date,disbursement_date) VALUES (?,?,360000,360000,360000,6,'active','Regular',?,?)""",
+                       (f'EL-{self.tag}', self.member_id, datetime.now() + timedelta(days=30), datetime.now()))
+            db.commit()
+            figures = asset_eligibility.affordability(db, self.member_row(db), 40000, income)
+        self.assertEqual(figures['subtracted'], 60000)            # a trader has nothing taken at source
+        self.assertEqual(figures['left'], 100000)
+        self.assertTrue(figures['passes'])
 
-    def test_the_quote_is_assessed_again_on_the_real_price(self):
-        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False, eligibility_status='eligible',
-                                   eligibility_reason='Looked fine on the budget')
+    def test_missing_income_asks_for_it_and_a_confirmed_clean_case_recommends_approval(self):
+        import asset_eligibility
+        income = {'type': 'salary', 'net': 300000, 'take_home': 280000}
+        with app.app_context():
+            db = get_db()
+            _, unknown = asset_eligibility.review(db, self.member_row(db), 20000, 120000)
+            unconfirmed = asset_eligibility.review(db, self.member_row(db), 20000, 120000, income=income)
+            confirmed = asset_eligibility.review(db, self.member_row(db), 20000, 120000, 'salary_deduction',
+                                                 income=dict(income, verified=True))
+        self.assertIn("get last month's income", unknown)
+        self.assertEqual(unconfirmed[0], 'review')
+        self.assertEqual(confirmed[0], 'eligible')
+        self.assertIn('Recommendation: approve', confirmed[1])
+        self.assertIn('confirm the deduction with HR', confirmed[1])
+
+    def test_the_officer_confirms_the_figures_and_the_quote_uses_them(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False, income_type='salary',
+                                   net_monthly_pay=900000, take_home_pay=900000)
+        with app.app_context():
+            item = get_db().execute('SELECT id FROM asset_order_items WHERE order_id=?', (order_id,)).fetchone()['id']
+        self.login('secretary')
+        self.client.post(f'/asset-schemes/orders/{order_id}/income-check', data={
+            'income_type': 'salary', 'verified_net_pay': '200000', 'verified_take_home': '150000',
+            'income_check_note': 'Saw the March payslip'})
+        self.assertEqual(float(self.order(order_id)['verified_take_home']), 150000)
+        self.assertEqual(float(self.order(order_id)['take_home_pay']), 900000)     # the member's answer is kept
+        self.login('treasurer')
+        self.act(order_id, action='quote', quoted_supplier_cost='900000', quoted_delivery_fee='0',
+                 **{f'item_unit_price_{item}': '1200000', f'agreed_product_name_{item}': 'Big TV',
+                    f'agreed_brand_{item}': 'LG', f'agreed_specification_{item}': '85 inch'})
+        order = self.order(order_id)
+        self.assertEqual(order['status'], 'awaiting_member_quote')     # a recommendation never blocks
+        self.assertIn('Recommendation: decline', order['eligibility_reason'])
+        self.login('member')
+        page = self.client.get(f'/asset-schemes/orders/{order_id}').text
+        self.assertNotIn('Recommendation:', page)                      # officers' note, not the member's
+
+    # -- money to the member, where more practicable than buying ---------------------------------
+    def allow_cash(self):
+        with app.app_context():
+            db = get_db()
+            db.execute('UPDATE asset_campaigns SET cash_option_enabled=1 WHERE id=?', (self.campaign_id,))
+            db.commit()
+
+    def quote_for_cash(self, order_id, reason='No supplier delivers to the village'):
         with app.app_context():
             item = get_db().execute('SELECT id FROM asset_order_items WHERE order_id=?', (order_id,)).fetchone()['id']
         self.login('treasurer')
-        self.act(order_id, action='quote', quoted_supplier_cost='900000', quoted_delivery_fee='0',
-                 **{f'item_unit_price_{item}': '3000000', f'agreed_product_name_{item}': 'Big TV',
-                    f'agreed_brand_{item}': 'LG', f'agreed_specification_{item}': '85 inch'})
+        self.act(order_id, action='quote', fulfilment_route='cash', route_reason=reason,
+                 **{f'item_unit_price_{item}': '300000', f'agreed_product_name_{item}': 'TV',
+                    f'agreed_brand_{item}': 'LG', f'agreed_specification_{item}': '55 inch'})
+
+    def test_cash_needs_the_scheme_to_allow_it_and_a_reason(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False)
+        self.quote_for_cash(order_id)
+        self.assertEqual(self.order(order_id)['status'], 'sourcing_quote')
+        self.allow_cash()
+        self.quote_for_cash(order_id, reason='')
+        self.assertEqual(self.order(order_id)['status'], 'sourcing_quote')
+
+    def test_cash_goes_through_every_approval_then_pays_the_member_and_starts_the_loan(self):
+        self.allow_cash()
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False)
+        self.quote_for_cash(order_id)
+        self.login('member')
+        self.client.post(f'/asset-schemes/orders/{order_id}/accept-quote', data={'accept_quote': '1'})
+        pay = dict(action='pay_member', cash_account=self.cash_account, cash_reference='TRF-1')
+        self.login('treasurer')
+        self.act(order_id, **pay)                                           # not yet approved
+        self.assertEqual(self.journals('asset_cash', order_id), 0)
+        for who in ('secretary', 'treasurer', 'admin'):
+            self.login(who)
+            self.act(order_id, action='approve')
+        self.assertEqual(self.order(order_id)['status'], 'approved_for_procurement')
+        self.login('treasurer')
+        self.act(order_id, action='procured', procurement_account=self.cash_account, procurement_reference='X')
+        self.assertEqual(self.order(order_id)['status'], 'approved_for_procurement')   # nothing to buy
+        self.assertIn('Record payment to member', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+        self.act(order_id, **pay)
+        self.act(order_id, **pay)                                           # a second click pays once
         order = self.order(order_id)
-        self.assertEqual(order['status'], 'awaiting_member_quote')
-        self.assertEqual(order['eligibility_status'], 'review')
-        self.assertIn('of monthly salary', order['eligibility_reason'])
-        self.assertIsNotNone(order['quote_valid_until'])
+        self.assertEqual(order['status'], 'received')
+        self.assertEqual(self.journals('asset_cash', order_id), 1)
+        with app.app_context():
+            loan = get_db().execute('SELECT * FROM loans WHERE id=?', (order['linked_loan_id'],)).fetchone()
+            self.assertEqual((loan['status'], float(loan['amount'])), ('active', 300000.0))
+        self.act(order_id, action='purchase_receipt', receipt_note='Bought at Alaba, N300,000, today')
+        self.assertIsNotNone(self.order(order_id)['purchase_receipt_at'])
+
+    def test_the_request_form_asks_for_last_months_pay_and_the_preferred_route(self):
+        self.allow_cash()
+        self.login('member')
+        page = self.client.get('/asset-schemes').text
+        self.assertIn('Your pay last month', page)
+        self.assertIn('Give me the money', page)
+        self.client.post(f'/asset-schemes/apply/{self.campaign_id}', data={
+            'income_type': 'other', 'take_home_pay': '250000', 'preferred_route': 'cash',
+            'repayment_method': 'cash', 'signature_name': 'Asset Member', 'terms_accepted': '1',
+            f'qty_{self.product_id}': '1', f'budget_{self.product_id}': '300000'})
+        with app.app_context():
+            order = get_db().execute('SELECT * FROM asset_orders WHERE member_id=? ORDER BY id DESC',
+                                     (self.member_id,)).fetchone()
+        self.assertEqual((order['income_type'], float(order['take_home_pay']), order['preferred_route']),
+                         ('other', 250000.0, 'cash'))
 
     # -- quotes expire ------------------------------------------------------------------------------
     def test_an_expired_quote_cannot_be_accepted_but_a_revision_can_be_asked_for(self):

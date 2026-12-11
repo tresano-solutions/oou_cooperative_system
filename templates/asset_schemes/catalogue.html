@@ -52,6 +52,20 @@
       </label>
       {% endfor %}
     </div>
+    <fieldset class="terms mb-3"><legend class="h6 fw-bold">Your pay last month</legend>
+      <p class="small text-muted mb-2">The cooperative checks that you will still have enough to live on after the repayment. An officer will confirm these figures.</p>
+      <div class="row g-3">
+        <div class="col-md-4"><label class="form-label">How do you earn?</label><select class="form-select income-type" name="income_type">
+          <option value="salary" {{ 'selected' if member.employee_id }}>I earn a salary</option>
+          <option value="other" {{ 'selected' if not member.employee_id }}>Business or other work</option></select></div>
+        <div class="col-md-4 salary-only"><label class="form-label">Your monthly net pay</label><div class="input-group"><span class="input-group-text">₦</span><input class="form-control net-pay" name="net_monthly_pay" type="number" min="1" step=".01"></div><div class="form-text">After tax and pension, from your payslip.</div></div>
+        <div class="col-md-4"><label class="form-label take-home-label">How much did you take home last month?</label><div class="input-group"><span class="input-group-text">₦</span><input class="form-control" name="take_home_pay" type="number" min="1" step=".01" required></div></div>
+        <div class="col-12 form-check ms-2 salary-only"><input class="form-check-input" type="checkbox" name="deductions_included" value="1" id="ded_{{ campaign.id }}"><label class="form-check-label" for="ded_{{ campaign.id }}">My current cooperative loan repayments are already taken off before I am paid.</label></div>
+        {% if campaign.cash_option_enabled %}<div class="col-12"><label class="form-label">How would you like to get the item?</label><select class="form-select" name="preferred_route">
+          <option value="purchase">The cooperative buys it for me</option><option value="cash">Give me the money to buy it myself</option></select>
+          <div class="form-text">The officers decide which is more practicable. Approval is the same either way.</div></div>{% endif %}
+      </div>
+    </fieldset>
     <div class="terms row g-3 align-items-end">
       <div class="col-md-3"><strong>{{ campaign.tenure_months }} months</strong><div class="small text-muted">Indicative repayment period</div></div>
       <div class="col-md-3"><strong>{{ campaign.annual_interest_rate }}% per annum</strong><div class="small text-muted">Prorated flat charge on final selling price</div></div>
@@ -65,6 +79,7 @@
 {% endfor %}
 {% if orders %}<div class="card shadow-sm"><div class="card-header bg-white"><h4 class="mb-0">My requests</h4></div><div class="card-body">{% for o in orders %}<div class="order-row d-flex justify-content-between align-items-center"><div><strong>{{ o.order_number }}</strong><div class="small text-muted">{{ o.status.replace('_',' ')|title }} · Preferred budget ₦{{ '{:,.2f}'.format(o.expected_spend or 0) }}</div></div><a class="btn btn-outline-primary btn-sm" href="{{ url_for('asset_schemes.order_detail', order_id=o.id) }}">View</a></div>{% endfor %}</div></div>{% endif %}
 <script>
+document.querySelectorAll('.appliance-catalogue').forEach(form=>{const type=form.querySelector('.income-type');const showPay=()=>{const salary=type.value==='salary';form.querySelectorAll('.salary-only').forEach(e=>e.hidden=!salary);form.querySelector('.net-pay').required=salary;form.querySelector('.take-home-label').textContent=salary?'How much did you take home last month?':'How much did you make last month?';};type.addEventListener('change',showPay);showPay();});
 document.querySelectorAll('.appliance-catalogue').forEach(form=>{const cards=[...form.querySelectorAll('.product-choice')],status=form.querySelector('.selection-status');const updateStatus=()=>{const count=cards.filter(c=>Number(c.querySelector('.qty-input').value)>0).length;status.textContent=`${count} item${count===1?'':'s'} selected`;};['category','brand','size'].forEach(k=>{const sel=form.querySelector(`[data-filter="${k}"]`);[...new Set(cards.map(c=>c.dataset[k]).filter(Boolean))].sort().forEach(v=>sel.add(new Option(v,v)));});form.querySelectorAll('.product-filter').forEach(s=>s.addEventListener('change',()=>{const values={};form.querySelectorAll('.product-filter').forEach(x=>values[x.dataset.filter]=x.value);cards.forEach(c=>c.hidden=Object.entries(values).some(([k,v])=>v&&c.dataset[k]!==v));}));cards.forEach(card=>{const qty=card.querySelector('.qty-input');card.addEventListener('click',e=>{if(e.target.closest('input,textarea,select'))return;if(!card.classList.contains('selected')){card.classList.add('selected');qty.value=1;}else{card.classList.remove('selected');qty.value=0;card.querySelectorAll('.budget-fields input,.budget-fields textarea').forEach(field=>{if(!field.classList.contains('qty-input'))field.value='';});}updateStatus();});qty.addEventListener('input',()=>{card.classList.toggle('selected',Number(qty.value)>0);updateStatus();});});updateStatus();});
 </script>
 {% endblock %}

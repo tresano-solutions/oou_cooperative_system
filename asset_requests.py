@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime
 
 import asset_eligibility
+from utils import finite_float
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_schemes import finance_terms
 from database import last_insert_id
@@ -42,6 +43,26 @@ def clean_preferences(get):
     return values
 
 
+def read_income(form):
+    """What the member says they were paid or made last month, from the request form.
+    None when nothing was filled in (the officer then has to ask)."""
+    kind = form.get('income_type') or asset_eligibility.SALARY
+    if kind not in (asset_eligibility.SALARY, asset_eligibility.OTHER):
+        raise AssetRequestError('Say whether you earn a salary or earn from business or other work.', 'income_invalid')
+    raw_take_home = (form.get('take_home_pay') or '').strip()
+    raw_net = (form.get('net_monthly_pay') or '').strip() if kind == asset_eligibility.SALARY else raw_take_home
+    if not raw_take_home and not raw_net:
+        return None
+    try:
+        take_home, net = finite_float(raw_take_home), finite_float(raw_net)
+    except ValueError:
+        raise AssetRequestError("Enter last month's income as numbers.", 'income_invalid')
+    if take_home <= 0 or net <= 0:
+        raise AssetRequestError("Enter both figures for last month's pay.", 'income_invalid')
+    return {'type': kind, 'net': net, 'take_home': take_home,
+            'deductions_included': form.get('deductions_included') == '1'}
+
+
 def check_item(product, quantity, expected):
     if quantity < 1 or quantity > MAX_QUANTITY or expected < MIN_BUDGET:
         raise AssetRequestError(
@@ -49,7 +70,8 @@ def check_item(product, quantity, expected):
             f'for {product["name"]}.', 'invalid_items')
 
 
-def create_request(db, *, campaign, member, selected, repayment_method, signature, user_id, username, portal_url):
+def create_request(db, *, campaign, member, selected, repayment_method, signature, user_id, username, portal_url,
+                   income=None, preferred_route='purchase'):
     """Store the request, its items and its first event, and tell the member and the sourcing officers.
 
     `selected` is a list of (product row, quantity, expected spend per item, preferences)."""
@@ -60,7 +82,7 @@ def create_request(db, *, campaign, member, selected, repayment_method, signatur
         raise AssetRequestError('Type your full name as confirmation.', 'signature_required')
     subtotal = round(sum(expected * quantity for _, quantity, expected, _ in selected), 2)
     interest, total, monthly = finance_terms(subtotal, campaign['annual_interest_rate'], campaign['tenure_months'])
-    status, reason = asset_eligibility.review(db, member, monthly, total, repayment_method)
+    status, reason = asset_eligibility.review(db, member, monthly, total, repayment_method, income=income)
     db.execute('''INSERT INTO asset_orders
         (order_number,campaign_id,member_id,status,approval_stage,expected_spend,quote_status,
          selling_subtotal,annual_interest_rate,tenure_months,interest_amount,total_repayment,
@@ -71,6 +93,11 @@ def create_request(db, *, campaign, member, selected, repayment_method, signatur
                 campaign['annual_interest_rate'], campaign['tenure_months'], interest, total, monthly,
                 repayment_method, status, reason, signature, user_id))
     order_id = last_insert_id(db)
+    income = income or {}
+    db.execute('''UPDATE asset_orders SET income_type=?,net_monthly_pay=?,take_home_pay=?,deductions_included=?,
+        preferred_route=?,fulfilment_route=? WHERE id=?''',
+               (income.get('type'), income.get('net'), income.get('take_home'),
+                1 if income.get('deductions_included') else 0, preferred_route, preferred_route, order_id))
     # Numbered from the order's own id, so two requests on one day can never collide.
     order_number = f'AS/{datetime.now():%Y%m%d}/{order_id:05d}'
     db.execute('UPDATE asset_orders SET order_number=? WHERE id=?', (order_number, order_id))

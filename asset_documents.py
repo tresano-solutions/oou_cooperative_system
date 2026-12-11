@@ -26,7 +26,8 @@ def ensure_asset_documents(db, order_id):
         invoice = db.execute('SELECT * FROM asset_invoices WHERE id=?',
                              (last_insert_id(db),)).fetchone()
     delivery = db.execute('SELECT * FROM asset_delivery_orders WHERE order_id=?', (order_id,)).fetchone()
-    if not delivery:
+    cash = 'fulfilment_route' in order.keys() and order['fulfilment_route'] == 'cash'
+    if not delivery and not cash:
         number = f'DO/AS/{now:%Y%m%d}/{order_id:05d}'
         db.execute('''INSERT INTO asset_delivery_orders
             (delivery_number,order_id,invoice_id,status,issued_at)

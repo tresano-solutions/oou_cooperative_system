@@ -9,7 +9,7 @@ import asset_accounting
 import repayment_start
 from asset_schemes import delivery_cleared, schedule_snapshot
 from database import last_insert_id
-from ledger import post_journal_required
+from ledger import LOANS_RECEIVABLE, post_journal_required
 
 
 def activate_delivered_asset(db, order, actor_id, actor_name, channel, confirmation_note=''):
@@ -28,6 +28,27 @@ def activate_delivered_asset(db, order, actor_id, actor_name, channel, confirmat
     if claimed != 1:
         raise ValueError('Receipt was already confirmed.')
 
+    loan_id, loan_number = _create_loan(db, order, now, channel)
+    lines = asset_accounting.delivery_lines(db, order, loan_number)
+    post_journal_required(db, f"Asset delivered - {order['order_number']}", lines,
+                          reference=order['order_number'], source_module='asset_scheme', source_id=order['id'],
+                          created_by=actor_id)
+    sold = ", inventory_status='sold'" if asset_accounting.treatment(order) == asset_accounting.INVENTORY else ''
+    db.execute(f'UPDATE asset_orders SET linked_loan_id=?{sold} WHERE id=?', (loan_id, order['id']))
+    update_asset_documents(db, order['id'], invoice_status='delivered_loan_active',
+                           delivery_status='delivered', confirmed=True, confirmed_by=actor_id)
+    comment = f'Loan {loan_number} activated'
+    if confirmation_note:
+        comment += f'. {confirmation_note}'
+    db.execute('''INSERT INTO asset_order_events
+        (order_id,stage,action,actor_id,actor_name,comment)
+        VALUES (?,'receipt','confirmed',?,?,?)''',
+        (order['id'], actor_id, actor_name, comment))
+    return loan_id, loan_number
+
+
+def _create_loan(db, order, now, channel):
+    """The member's loan for an asset order, on the terms accepted with the quote."""
     # The schedule the member accepted when they took the quote. Orders accepted before schedules
     # were saved get theirs built now from the same agreed terms.
     snapshot = order['repayment_schedule_snapshot'] if 'repayment_schedule_snapshot' in order.keys() else None
@@ -50,19 +71,32 @@ def activate_delivered_asset(db, order, actor_id, actor_name, channel, confirmat
     # Numbered from the loan's own id, so two loans on one day can never collide.
     loan_number = f"LOAN/AS/{now:%Y%m%d}/{loan_id:05d}"
     db.execute('UPDATE loans SET loan_number=? WHERE id=?', (loan_number, loan_id))
-    lines = asset_accounting.delivery_lines(db, order, loan_number)
-    post_journal_required(db, f"Asset delivered - {order['order_number']}", lines,
-                          reference=order['order_number'], source_module='asset_scheme', source_id=order['id'],
-                          created_by=actor_id)
-    sold = ", inventory_status='sold'" if asset_accounting.treatment(order) == asset_accounting.INVENTORY else ''
-    db.execute(f'UPDATE asset_orders SET linked_loan_id=?{sold} WHERE id=?', (loan_id, order['id']))
-    update_asset_documents(db, order['id'], invoice_status='delivered_loan_active',
-                           delivery_status='delivered', confirmed=True, confirmed_by=actor_id)
-    comment = f'Loan {loan_number} activated'
-    if confirmation_note:
-        comment += f'. {confirmation_note}'
-    db.execute('''INSERT INTO asset_order_events
-        (order_id,stage,action,actor_id,actor_name,comment)
-        VALUES (?,'receipt','confirmed',?,?,?)''',
-        (order['id'], actor_id, actor_name, comment))
+    return loan_id, loan_number
+
+
+def pay_member(db, order, bank_account, reference, actor_id, actor_name):
+    """Cash route: give the member the money to buy the item. The loan starts on the day of payment.
+
+        Dr Loans Receivable    Cr Bank        (the approved amount)
+    """
+    if not order or order['status'] != 'approved_for_procurement' or order['fulfilment_route'] != 'cash':
+        raise ValueError('This request is not approved and awaiting payment to the member.')
+    now = datetime.now()
+    claimed = db.execute("""UPDATE asset_orders SET status='received',received_at=?,cash_paid_at=?,
+        cash_account=?,cash_reference=? WHERE id=? AND status='approved_for_procurement'
+        AND linked_loan_id IS NULL""", (now, now, bank_account, reference, order['id'])).rowcount
+    if claimed != 1:
+        raise ValueError('This payment was already recorded.')
+    loan_id, loan_number = _create_loan(db, order, now, 'asset_scheme_cash')
+    amount = order['selling_subtotal']
+    journal_id = post_journal_required(db, f"Asset money paid to member - {order['order_number']}", [
+        {'account': LOANS_RECEIVABLE, 'debit': amount, 'memo': loan_number},
+        {'account': bank_account, 'credit': amount, 'memo': reference},
+    ], reference=reference, source_module='asset_cash', source_id=order['id'], created_by=actor_id)
+    db.execute('UPDATE asset_orders SET linked_loan_id=?,cash_journal_id=? WHERE id=?',
+               (loan_id, journal_id, order['id']))
+    update_asset_documents(db, order['id'], invoice_status='paid_to_member_loan_active')
+    db.execute("""INSERT INTO asset_order_events (order_id,stage,action,actor_id,actor_name,comment)
+        VALUES (?,'payment','paid_to_member',?,?,?)""",
+               (order['id'], actor_id, actor_name, f'₦{amount:,.2f} paid ({reference}); loan {loan_number} activated'))
     return loan_id, loan_number
