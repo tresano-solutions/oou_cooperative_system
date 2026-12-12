@@ -27,7 +27,7 @@
                             <strong>Investment Rules (Bye-laws 8.8):</strong>
                             <ul class="mb-0 mt-2">
                                 <li>Minor investments: At discretion of Management Committee</li>
-                                <li>Major investments (Shares & Real Estate > ₦100,000): Require Executive Committee approval</li>
+                                <li>Major investments (Shares & Real Estate > {{ cur_symbol() }}100,000): Require Executive Committee approval</li>
                                 <li>All investments must be presented at general meetings</li>
                             </ul>
                         </div>
@@ -56,7 +56,7 @@
                         </div>
                         
                         <div class="mb-3">
-                            <label class="form-label">Investment Amount (₦) *</label>
+                            <label class="form-label">Investment Amount ({{ cur_symbol() }}) *</label>
                             <input type="number" class="form-control" name="amount" 
                                    min="1000" step="1000" required id="investmentAmount">
                         </div>

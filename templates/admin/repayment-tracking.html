@@ -32,9 +32,9 @@
   <div class="rt-stats">
     <div class="rt-stat"><span>Active loans</span><strong>{{ summary.loans }}</strong></div>
     <div class="rt-stat"><span>Behind schedule</span><strong class="{{ 'rt-bad' if summary.behind else '' }}">{{ summary.behind }}</strong></div>
-    <div class="rt-stat"><span>Total arrears</span><strong class="{{ 'rt-bad' if summary.arrears else '' }}">&#8358;{{ n(summary.arrears) }}</strong></div>
-    <div class="rt-stat"><span>Scheduled to date</span><strong>&#8358;{{ n(summary.scheduled) }}</strong></div>
-    <div class="rt-stat"><span>Paid to date</span><strong>&#8358;{{ n(summary.paid) }}</strong></div>
+    <div class="rt-stat"><span>Total arrears</span><strong class="{{ 'rt-bad' if summary.arrears else '' }}">{{ cur_symbol() }}{{ n(summary.arrears) }}</strong></div>
+    <div class="rt-stat"><span>Scheduled to date</span><strong>{{ cur_symbol() }}{{ n(summary.scheduled) }}</strong></div>
+    <div class="rt-stat"><span>Paid to date</span><strong>{{ cur_symbol() }}{{ n(summary.paid) }}</strong></div>
     <div class="rt-stat"><span>No agreed schedule</span><strong>{{ summary.no_schedule }}</strong></div>
   </div>
 
@@ -64,7 +64,7 @@
           {% else %}
           <td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">{{ n(r.paid_total) }}</td><td class="num"><span class="rt-sub">{{ r.source }}</span></td>
           {% endif %}
-          <td>{% if r.last_payment %}{{ r.last_payment[0].strftime('%d %b %Y') }}<span class="rt-sub">&#8358;{{ n(r.last_payment[1]) }}</span>{% else %}<span class="rt-sub">None yet</span>{% endif %}</td>
+          <td>{% if r.last_payment %}{{ r.last_payment[0].strftime('%d %b %Y') }}<span class="rt-sub">{{ cur_symbol() }}{{ n(r.last_payment[1]) }}</span>{% else %}<span class="rt-sub">None yet</span>{% endif %}</td>
           <td class="num">{{ n(r.balance) }}</td>
           <td><span class="rt-pill rt-{{ r.status|replace(' ', '')|replace('-', '') }}">{{ r.status }}</span></td>
         </tr>

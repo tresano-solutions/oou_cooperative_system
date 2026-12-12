@@ -16,10 +16,10 @@
   {% if problem %}<div class="alert alert-danger">{{ problem }}</div>{% endif %}
 
   <div class="row g-3 mb-3">
-    <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="small text-muted">Stock listed below</div><div class="h4 mb-0">&#8358;{{ n(stock_total) }}</div></div></div></div>
-    <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="small text-muted">Ledger balance{% if held_account %} (account {{ held_account }}){% endif %}</div><div class="h4 mb-0">&#8358;{{ n(ledger_total) }}</div></div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="small text-muted">Stock listed below</div><div class="h4 mb-0">{{ cur_symbol() }}{{ n(stock_total) }}</div></div></div></div>
+    <div class="col-md-4"><div class="card h-100"><div class="card-body"><div class="small text-muted">Ledger balance{% if held_account %} (account {{ held_account }}){% endif %}</div><div class="h4 mb-0">{{ cur_symbol() }}{{ n(ledger_total) }}</div></div></div></div>
     <div class="col-md-4"><div class="card h-100 {{ 'border-success' if difference == 0 else 'border-danger' }}"><div class="card-body"><div class="small text-muted">Difference</div>
-      <div class="h4 mb-0 {{ 'text-success' if difference == 0 else 'text-danger' }}">&#8358;{{ n(difference) }}</div>
+      <div class="h4 mb-0 {{ 'text-success' if difference == 0 else 'text-danger' }}">{{ cur_symbol() }}{{ n(difference) }}</div>
       <div class="small text-muted">{{ 'The ledger agrees with the stock list.' if difference == 0 else 'The ledger and the stock list differ. Look for purchases that are not yet reclassified, or journals posted by hand to this account.' }}</div></div></div></div>
   </div>
 
@@ -43,7 +43,7 @@
 
   {% if to_reclassify %}
   <div class="card mb-3 border-warning">
-    <div class="card-header bg-white fw-bold">Earlier purchases to move into Inventory ({{ to_reclassify|length }}, &#8358;{{ n(reclass_total) }})</div>
+    <div class="card-header bg-white fw-bold">Earlier purchases to move into Inventory ({{ to_reclassify|length }}, {{ cur_symbol() }}{{ n(reclass_total) }})</div>
     <div class="card-body">
       <p class="small text-muted">These were paid for before inventory accounting began, so their cost was booked to Operating Expenses. They have not been delivered yet. Moving them posts Dr Inventory / Cr Operating Expenses for each, so that when they are delivered the cost reaches Cost of Asset Sales, not twice. Purchases already delivered are left as they were.</p>
       <form method="post" action="{{ url_for('asset_schemes.reclassify_inventory') }}" onsubmit="return confirm('Post the reclassification journals for the selected purchases?');">

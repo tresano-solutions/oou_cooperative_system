@@ -120,6 +120,7 @@ export type MobileNotification = {
 
 export type DashboardPayload = {
   success: boolean;
+  currency?: string;
   member: MobileMember;
   summary: {
     unread_notifications: number;

@@ -64,19 +64,19 @@
   <div class="gl-summary mb-3">
     <div class="gl-stat">
       <small>Opening balance</small>
-      <div class="value">NGN {{ '{:,.2f}'.format(data.opening_balance) }}</div>
+      <div class="value">{{ cur_code() }} {{ '{:,.2f}'.format(data.opening_balance) }}</div>
     </div>
     <div class="gl-stat">
       <small>Total debits</small>
-      <div class="value text-success">NGN {{ '{:,.2f}'.format(data.total_debit) }}</div>
+      <div class="value text-success">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_debit) }}</div>
     </div>
     <div class="gl-stat">
       <small>Total credits</small>
-      <div class="value text-danger">NGN {{ '{:,.2f}'.format(data.total_credit) }}</div>
+      <div class="value text-danger">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_credit) }}</div>
     </div>
     <div class="gl-stat bg-light">
       <small>Closing balance</small>
-      <div class="value">NGN {{ '{:,.2f}'.format(data.closing_balance) }}</div>
+      <div class="value">{{ cur_code() }} {{ '{:,.2f}'.format(data.closing_balance) }}</div>
     </div>
   </div>
 
@@ -104,7 +104,7 @@
           <tbody>
             <tr class="table-light">
               <td colspan="7" class="fst-italic text-muted">Opening balance</td>
-              <td class="text-end fw-bold">NGN {{ '{:,.2f}'.format(data.opening_balance) }}</td>
+              <td class="text-end fw-bold">{{ cur_code() }} {{ '{:,.2f}'.format(data.opening_balance) }}</td>
             </tr>
             {% for e in data.entries %}
             <tr>
@@ -123,18 +123,18 @@
               </td>
               <td class="small text-muted">{{ e.reference or '-' }}</td>
               <td class="small"><span class="badge bg-light text-dark">{{ e.source_module or 'manual' }}</span></td>
-              <td class="text-end">{% if e.debit %}NGN {{ '{:,.2f}'.format(e.debit) }}{% endif %}</td>
-              <td class="text-end">{% if e.credit %}NGN {{ '{:,.2f}'.format(e.credit) }}{% endif %}</td>
-              <td class="text-end fw-semibold">NGN {{ '{:,.2f}'.format(e.balance) }}</td>
+              <td class="text-end">{% if e.debit %}{{ cur_code() }} {{ '{:,.2f}'.format(e.debit) }}{% endif %}</td>
+              <td class="text-end">{% if e.credit %}{{ cur_code() }} {{ '{:,.2f}'.format(e.credit) }}{% endif %}</td>
+              <td class="text-end fw-semibold">{{ cur_code() }} {{ '{:,.2f}'.format(e.balance) }}</td>
             </tr>
             {% endfor %}
           </tbody>
           <tfoot class="table-light">
             <tr class="fw-bold">
               <td colspan="5">Closing balance</td>
-              <td class="text-end">NGN {{ '{:,.2f}'.format(data.total_debit) }}</td>
-              <td class="text-end">NGN {{ '{:,.2f}'.format(data.total_credit) }}</td>
-              <td class="text-end">NGN {{ '{:,.2f}'.format(data.closing_balance) }}</td>
+              <td class="text-end">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_debit) }}</td>
+              <td class="text-end">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_credit) }}</td>
+              <td class="text-end">{{ cur_code() }} {{ '{:,.2f}'.format(data.closing_balance) }}</td>
             </tr>
           </tfoot>
         </table>

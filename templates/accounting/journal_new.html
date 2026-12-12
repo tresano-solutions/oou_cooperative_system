@@ -63,11 +63,11 @@
         <div class="je-status mb-3">
           <div class="je-stat">
             <div class="je-stat-label">Total debits</div>
-            <div class="je-stat-value text-success" id="totDebit">NGN 0.00</div>
+            <div class="je-stat-value text-success" id="totDebit">{{ cur_code() }} 0.00</div>
           </div>
           <div class="je-stat">
             <div class="je-stat-label">Total credits</div>
-            <div class="je-stat-value text-danger" id="totCredit">NGN 0.00</div>
+            <div class="je-stat-value text-danger" id="totCredit">{{ cur_code() }} 0.00</div>
           </div>
           <div class="je-stat">
             <div class="je-stat-label">Status</div>
@@ -134,7 +134,7 @@
             <tfoot class="je-footer">
               <tr>
                 <td colspan="3" class="text-end fw-bold">Difference</td>
-                <td colspan="2" class="text-end fw-bold" id="diffTotal">NGN 0.00</td>
+                <td colspan="2" class="text-end fw-bold" id="diffTotal">{{ cur_code() }} 0.00</td>
                 <td></td>
               </tr>
             </tfoot>
@@ -160,7 +160,7 @@
   const accountOptions = `{% for a in accounts %}<option value="{{ a.code }}">{{ a.code }} - {{ a.name }}</option>{% endfor %}`;
 
   function fmt(n){
-    return 'NGN ' + n.toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2});
+    return '{{ cur_code() }} ' + n.toLocaleString('en-NG', {minimumFractionDigits:2, maximumFractionDigits:2});
   }
 
   function renumber(){

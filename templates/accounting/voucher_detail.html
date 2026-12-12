@@ -19,7 +19,7 @@
   {% if can('accounting.view') %}<a href="{{ url_for('accounting.journal_entry_view', entry_id=voucher.journal_entry_id) }}">View journal and reversal history</a>{% endif %}
 </div>
 <div class="table-responsive"><table class="table mb-0">
-  <thead><tr><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="text-end">Debit (₦)</th><th scope="col" class="text-end">Credit (₦)</th></tr></thead>
+  <thead><tr><th scope="col">Account</th><th scope="col">Memo</th><th scope="col" class="text-end">Debit ({{ cur_symbol() }})</th><th scope="col" class="text-end">Credit ({{ cur_symbol() }})</th></tr></thead>
   <tbody>{% for l in entry.lines %}<tr><td>{{ l.account_code }} — {{ l.account_name }}</td><td>{{ l.memo or '—' }}</td><td class="text-end">{{ '{:,.2f}'.format(l.debit) }}</td><td class="text-end">{{ '{:,.2f}'.format(l.credit) }}</td></tr>{% endfor %}</tbody>
   <tfoot><tr><th colspan="2" scope="row">Total</th><td class="text-end">{{ '{:,.2f}'.format(entry.total_debit) }}</td><td class="text-end">{{ '{:,.2f}'.format(entry.total_credit) }}</td></tr></tfoot>
 </table></div></section>

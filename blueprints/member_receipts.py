@@ -12,6 +12,7 @@ from ledger import (LOAN_INTEREST_INCOME, LOANS_RECEIVABLE, MEMBER_DEPOSITS,
                     post_journal, resolve_cash_bank_account, reverse_journal_entry,
                     PeriodLockedError)
 from utils import audit, notify_member, role_required, share_capital_split, split_repayment
+from money import cur_symbol
 
 
 member_receipts = Blueprint('member_receipts', __name__, url_prefix='/receipts')
@@ -137,9 +138,9 @@ def member_payment():
                 lines.append({'account': MEMBER_DEPOSITS, 'credit': deposit, 'memo': f'Savings for member {member_id}'})
                 if share:
                     lines.append({'account': SHARE_CAPITAL, 'credit': share, 'memo': 'Share capital split'})
-                    allocation_summary.append(f'₦{deposit:,.2f} savings, ₦{share:,.2f} share capital')
+                    allocation_summary.append(f'{cur_symbol()}{deposit:,.2f} savings, {cur_symbol()}{share:,.2f} share capital')
                 else:
-                    allocation_summary.append(f'₦{deposit:,.2f} savings')
+                    allocation_summary.append(f'{cur_symbol()}{deposit:,.2f} savings')
 
             for item in loan_allocations:
                 loan = item['loan']
@@ -177,7 +178,7 @@ def member_payment():
                 lines.append({'account': LOANS_RECEIVABLE, 'credit': item['principal'], 'memo': loan['loan_number']})
                 if item['interest']:
                     lines.append({'account': LOAN_INTEREST_INCOME, 'credit': item['interest'], 'memo': 'Interest earned'})
-                allocation_summary.append(f'₦{item["amount"]:,.2f} to {loan["loan_number"]}')
+                allocation_summary.append(f'{cur_symbol()}{item["amount"]:,.2f} to {loan["loan_number"]}')
 
             journal_id = post_journal(
                 db,
@@ -196,13 +197,13 @@ def member_payment():
                     db,
                     member['email'],
                     'Payment Received and Allocated',
-                    f'₦{receipt_amount:,.2f} received and allocated: {", ".join(allocation_summary)}.',
+                    f'{cur_symbol()}{receipt_amount:,.2f} received and allocated: {", ".join(allocation_summary)}.',
                     notification_type='info',
                     action_url='/statements',
                 )
 
             audit(db, 'MEMBER_RECEIPT_ALLOCATED', 'member_receipts',
-                  f'{receipt_no}: ₦{receipt_amount:,.2f} received in {bank_account}; '
+                  f'{receipt_no}: {cur_symbol()}{receipt_amount:,.2f} received in {bank_account}; '
                   f'allocated {", ".join(allocation_summary)}')
             db.commit()
             dispatch_completions(db)

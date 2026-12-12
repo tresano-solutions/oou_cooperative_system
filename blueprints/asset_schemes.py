@@ -28,6 +28,7 @@ import asset_eligibility
 import loan_workflow as lw
 from utils import (audit, claim_submission, finite_float, member_for_user,
                    product_image_data_uri, role_required, validate_image)
+from money import cur_symbol
 
 
 asset_schemes = Blueprint('asset_schemes', __name__)
@@ -974,7 +975,7 @@ def staff_action(order_id):
             db.execute('UPDATE asset_orders SET eligibility_status=?,eligibility_reason=? WHERE id=?',
                        (eligibility, eligibility_reason, order_id))
             _event(db, order_id, 'quote', 'quoted',
-                   f'Final selling price ₦{selling:,.2f}; delivery ₦{delivery:,.2f}')
+                   f'Final selling price {cur_symbol()}{selling:,.2f}; delivery {cur_symbol()}{delivery:,.2f}')
         elif action in {'approve', 'reject'}:
             stage = order['approval_stage']
             if stage not in STAGES or not lw.can_act(current_user.role, stage):
@@ -1115,7 +1116,7 @@ def staff_action(order_id):
                 refund_reference = request.form.get('refund_reference', '').strip()
                 cost = round(float(order['procurement_cost'] or 0), 2)
                 if refund <= 0 or refund > cost:
-                    raise ValueError(f'The refund must be more than zero and no more than the purchase cost (₦{cost:,.2f}).')
+                    raise ValueError(f'The refund must be more than zero and no more than the purchase cost ({cur_symbol()}{cost:,.2f}).')
                 if refund_account not in {r['code'] for r in get_postable_cash_accounts(db)}:
                     raise ValueError('Select the bank or cash account that received the supplier refund.')
                 if not refund_reference:
@@ -1126,9 +1127,9 @@ def staff_action(order_id):
                                       reference=refund_reference, source_module='asset_procurement_refund',
                                       source_id=order_id, created_by=current_user.id)
                 unrecovered = round(cost - refund, 2)
-                detail = f'{comment} | Returned to supplier; refund ₦{refund:,.2f} ({refund_reference}).'
+                detail = f'{comment} | Returned to supplier; refund {cur_symbol()}{refund:,.2f} ({refund_reference}).'
                 if unrecovered > 0 and asset_accounting.treatment(order) == asset_accounting.INVENTORY:
-                    detail += f' Unrecovered cost ₦{unrecovered:,.2f} written off to expenses.'
+                    detail += f' Unrecovered cost {cur_symbol()}{unrecovered:,.2f} written off to expenses.'
                 new_stock_status = 'returned'
             else:
                 if asset_accounting.treatment(order) == asset_accounting.INVENTORY:

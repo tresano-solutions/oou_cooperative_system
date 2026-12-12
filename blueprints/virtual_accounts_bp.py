@@ -19,6 +19,7 @@ from virtual_accounts import (ALLOCATION_RULES, MEMBER_PREFERENCES, VA_UNALLOCAT
                               member_loan_balances, members_without_accounts, pending_total,
                               provision_account, receipts, set_setting, set_va_enabled,
                               va_config, va_enabled)
+from money import cur_symbol
 
 virtual_accounts_bp = Blueprint('virtual_accounts', __name__, url_prefix='/admin/virtual-accounts')
 
@@ -218,7 +219,7 @@ def apply_receipt(receipt_id):
                                  'period': row['period_number'], 'amount': part})
                     remaining = round(remaining - part, 2)
             if remaining > 0.005:
-                flash(f'₦{remaining:,.2f} of the Target Advance amount is more than is owed — '
+                flash(f'{cur_symbol()}{remaining:,.2f} of the Target Advance amount is more than is owed — '
                       'it was not applied.', 'warning')
         if loan_id and loan_amount > 0:
             plan.append({'target': 'loan', 'loan_id': loan_id, 'amount': loan_amount})

@@ -9,6 +9,7 @@ monthly net pay (or, for someone without a salary, half of what they made last m
 """
 import delinquency
 import loan_limits
+from money import cur_symbol
 
 MIN_LEFT_SHARE = 0.5
 CLOSED_REQUESTS = ('cancelled', 'rejected', 'received')
@@ -75,18 +76,18 @@ def review(db, member, new_monthly, new_total, repayment_method='', exclude_orde
     if figures['passes'] is None:
         flags.append("Last month's income was not given, so affordability cannot be checked.")
     elif not figures['passes']:
-        flags.append(f'The member would be left with ₦{figures["left"]:,.2f}, below the minimum of '
-                     f'₦{figures["minimum"]:,.2f} (half of monthly {"net pay" if figures["type"] == SALARY else "income"}). '
-                     f'The largest repayment that fits is ₦{figures["max_repayment"]:,.2f} a month.')
+        flags.append(f'The member would be left with {cur_symbol()}{figures["left"]:,.2f}, below the minimum of '
+                     f'{cur_symbol()}{figures["minimum"]:,.2f} (half of monthly {"net pay" if figures["type"] == SALARY else "income"}). '
+                     f'The largest repayment that fits is {cur_symbol()}{figures["max_repayment"]:,.2f} a month.')
     loans = figures['loans']
     arrears = sum(delinquency.loan_delinquency(l)['arrears'] for l in loans)
     if arrears > 0.005:
-        flags.append(f'Existing loans are ₦{arrears:,.2f} in arrears.')
+        flags.append(f'Existing loans are {cur_symbol()}{arrears:,.2f} in arrears.')
     outstanding = sum(_num(l['balance']) for l in loans)
     savings_limit = loan_limits.eligible_amount(db, member['total_savings'] if 'total_savings' in member.keys() else 0)
     if outstanding + _num(new_total) > savings_limit:
-        flags.append(f'Owing ₦{outstanding:,.2f} now plus ₦{_num(new_total):,.2f} here is above what the member\'s '
-                     f'savings support (₦{savings_limit:,.2f}).')
+        flags.append(f'Owing {cur_symbol()}{outstanding:,.2f} now plus {cur_symbol()}{_num(new_total):,.2f} here is above what the member\'s '
+                     f'savings support ({cur_symbol()}{savings_limit:,.2f}).')
     placeholders = ','.join('?' for _ in CLOSED_REQUESTS)
     others = db.execute(f'''SELECT COUNT(*) FROM asset_orders WHERE member_id=? AND status NOT IN ({placeholders})
         AND id <> ?''', (member['id'], *CLOSED_REQUESTS, exclude_order_id or 0)).fetchone()[0]
@@ -118,13 +119,13 @@ def decision_covers(order):
 
 def decision_message(figures, passed, officer_note, price=None):
     """What the member is told. Their own figures only, never the officers' recommendation."""
-    on = f' (a price of ₦{price:,.2f})' if price else ''
+    on = f' (a price of {cur_symbol()}{price:,.2f})' if price else ''
     if passed:
-        text = (f'You pass the take-home check for a repayment of ₦{figures["new_monthly"]:,.2f} a month{on}. '
+        text = (f'You pass the take-home check for a repayment of {cur_symbol()}{figures["new_monthly"]:,.2f} a month{on}. '
                 'Your request can now go ahead.')
     else:
         text = (f'Your request does not pass the take-home check. With a repayment of '
-                f'₦{figures["new_monthly"]:,.2f} a month{on} you would have ₦{figures["left"]:,.2f} left, and at '
-                f'least ₦{figures["minimum"]:,.2f} (half of your monthly pay) is needed.')
+                f'{cur_symbol()}{figures["new_monthly"]:,.2f} a month{on} you would have {cur_symbol()}{figures["left"]:,.2f} left, and at '
+                f'least {cur_symbol()}{figures["minimum"]:,.2f} (half of your monthly pay) is needed.')
     return f'{text} {officer_note}'.strip()
 

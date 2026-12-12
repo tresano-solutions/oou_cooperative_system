@@ -34,6 +34,7 @@ import loan_alerts as la
 import permissions as la_permissions
 from loan_pdf import build_loan_application_pdf
 from delinquency import portfolio_delinquency
+from money import cur_symbol
 
 loans = Blueprint('loans', __name__)
 
@@ -406,8 +407,8 @@ def _disburse_loan(db, loan, cash_account, posting_date=None, repayment_start_mo
     if member and member['email']:
         send_loan_approval_email(member['email'], member, loan)
         notify_member(db, member['email'], 'Loan Approved',
-                      f"Your loan of ₦{loan['amount']:,.2f} has been fully approved and "
-                      f"₦{disbursed:,.2f} will be disbursed.", 'success', '/my-loans')
+                      f"Your loan of {cur_symbol()}{loan['amount']:,.2f} has been fully approved and "
+                      f"{cur_symbol()}{disbursed:,.2f} will be disbursed.", 'success', '/my-loans')
 
 
 @loans.route('/loans/download-repayment-template')
@@ -637,7 +638,7 @@ def loan_corrections():
                         remaining = round(remaining - amount, 2)
                     if remaining > 0.005:
                         errors.append(
-                            f"Row {row_num}: ₦{remaining:,.2f} could not be applied; "
+                            f"Row {row_num}: {cur_symbol()}{remaining:,.2f} could not be applied; "
                             "available live loan balance was lower than the requested reduction."
                         )
                 except Exception as exc:
@@ -716,7 +717,7 @@ def apply_loan():
             # cached members.total_savings column, which can drift.
             savings_balance = member_savings_balance(db, member_id)
             if savings_balance < 50000:
-                flash(f'Minimum savings of ₦50,000 required (current: ₦{savings_balance:,.2f}).', 'danger')
+                flash(f'Minimum savings of {cur_symbol()}50,000 required (current: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
                 return redirect(url_for('members.member_details', member_id=member_id))
 
             if has_unpaid_loan_of_type(db, member_id, purpose):
@@ -725,7 +726,7 @@ def apply_loan():
 
             max_loan = loan_limits.eligible_amount(db, savings_balance, purpose)
             if amount > max_loan:
-                flash(f'Maximum loan amount is ₦{max_loan:,.2f} — '
+                flash(f'Maximum loan amount is {cur_symbol()}{max_loan:,.2f} — '
                       f'{loan_limits.eligibility_note(db, savings_balance)}', 'danger')
                 return redirect(url_for('members.member_details', member_id=member_id))
 
@@ -764,7 +765,7 @@ def apply_loan():
                 if g['email']:
                     notify_member(db, g['email'], 'Guarantor Request',
                                   f"{member['first_name']} {member['last_name']} asked you to guarantee "
-                                  f"a ₦{amount:,.2f} loan. Please review and respond.",
+                                  f"a {cur_symbol()}{amount:,.2f} loan. Please review and respond.",
                                   'warning', '/my-guarantor-requests')
                     send_guarantor_request_email(g['email'], g, member, loan_number, amount)
 
@@ -1514,8 +1515,8 @@ def export_loans():
         writer.writerow([
             loan['loan_number'],
             loan['member_name'],
-            f"₦{loan['amount']:,.2f}",
-            f"₦{loan['balance']:,.2f}",
+            f"{cur_symbol()}{loan['amount']:,.2f}",
+            f"{cur_symbol()}{loan['balance']:,.2f}",
             loan['status'],
             loan['date_applied'][:10] if loan['date_applied'] else '',
         ])
@@ -1756,19 +1757,19 @@ def repay_loan(loan_id):
             )
             notify_member(db, member['email'],
                           'Loan Repayment Recorded',
-                          f"A repayment of ₦{settled:,.2f} has been recorded on your loan. "
-                          f"Outstanding balance: ₦{new_balance:,.2f}.",
+                          f"A repayment of {cur_symbol()}{settled:,.2f} has been recorded on your loan. "
+                          f"Outstanding balance: {cur_symbol()}{new_balance:,.2f}.",
                           notification_type='info',
                           action_url='/my-loans')
 
         audit(db, 'LOAN_REPAYMENT', 'loans',
-              f"Recorded repayment ₦{settled:,.2f} for loan ID {loan_id} "
-              f"to bank account {cash_account} – balance now ₦{new_balance:,.2f}")
+              f"Recorded repayment {cur_symbol()}{settled:,.2f} for loan ID {loan_id} "
+              f"to bank account {cash_account} – balance now {cur_symbol()}{new_balance:,.2f}")
 
         if is_pre_liq:
-            flash(f'Loan fully settled! ₦{settled:,.2f} recorded.', 'success')
+            flash(f'Loan fully settled! {cur_symbol()}{settled:,.2f} recorded.', 'success')
         else:
-            flash(f'Repayment of ₦{settled:,.2f} recorded. Balance: ₦{new_balance:,.2f}', 'success')
+            flash(f'Repayment of {cur_symbol()}{settled:,.2f} recorded. Balance: {cur_symbol()}{new_balance:,.2f}', 'success')
 
     except Exception as e:
         db.rollback()
@@ -1955,10 +1956,10 @@ def _refund_one_fee(db, row, cash_account, created_by):
 
     notify_member(db, row['email'] if 'email' in row.keys() else '',
                   'Application fee refunded',
-                  f"₦{amount:,.2f} charged in error as an application fee on loan "
+                  f"{cur_symbol()}{amount:,.2f} charged in error as an application fee on loan "
                   f"{row['loan_number']} has been refunded to you.",
                   notification_type='success', action_url='/my-loans')
-    return True, f"{row['loan_number']}: ₦{amount:,.2f} refunded."
+    return True, f"{row['loan_number']}: {cur_symbol()}{amount:,.2f} refunded."
 
 
 @loans.route('/loans/fee-refunds/pay', methods=['POST'])
@@ -1990,7 +1991,7 @@ def fee_refunds_pay():
             else:
                 failures.append(message)
         audit(db, 'REFUND_LOAN_FEES', 'loans',
-              f'Refunded {paid} application fee(s) totalling ₦{total:,.2f} from {cash_account}')
+              f'Refunded {paid} application fee(s) totalling {cur_symbol()}{total:,.2f} from {cash_account}')
         db.commit()
     except Exception as exc:
         db.rollback()
@@ -1998,7 +1999,7 @@ def fee_refunds_pay():
         return redirect(url_for('loans.fee_refunds'))
 
     if paid:
-        flash(f'Refunded ₦{total:,.2f} to {paid} member(s) from {cash_account}. '
+        flash(f'Refunded {cur_symbol()}{total:,.2f} to {paid} member(s) from {cash_account}. '
               f'Pay them by transfer using the downloaded list.', 'success')
     for message in failures[:5]:
         flash(message, 'warning')

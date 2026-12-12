@@ -43,8 +43,8 @@
                         <i class="fas fa-phone fa-fw text-muted"></i> {{ member.phone }}
                     </div>
                 </td>
-                <td><span class="fw-bold text-success">₦{{ "{:,.2f}".format(member.total_savings|default(0)) }}</span></td>
-                <td>₦{{ "{:,.0f}".format(member.monthly_savings|default(5000)) }}</td>
+                <td><span class="fw-bold text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings|default(0)) }}</span></td>
+                <td>{{ cur_symbol() }}{{ "{:,.0f}".format(member.monthly_savings|default(5000)) }}</td>
                 <td>
                     {% if member.status == 'active' %}
                     <span class="badge bg-success">Active</span>

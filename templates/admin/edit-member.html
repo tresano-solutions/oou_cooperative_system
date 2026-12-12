@@ -82,7 +82,7 @@
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Monthly Savings (₦)</label>
+                        <label class="form-label">Monthly Savings ({{ cur_symbol() }})</label>
                         <input type="number" class="form-control" name="monthly_savings" 
                                value="{{ member.monthly_savings or 5000 }}" min="5000" step="500">
                     </div>
@@ -129,7 +129,7 @@
                 <div class="alert alert-info">
                     <i class="fas fa-info-circle"></i>
                     <strong>Member Number:</strong> {{ member.member_number or 'Not assigned' }}<br>
-                    <strong>Total Savings:</strong> ₦{{ "{:,.2f}".format(member.total_savings or 0) }}<br>
+                    <strong>Total Savings:</strong> {{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings or 0) }}<br>
                     <strong>Date Joined:</strong> {{ member.date_joined[:10] if member.date_joined else 'N/A' }}
                 </div>
 

@@ -9,6 +9,7 @@ Two surfaces:
 """
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import login_required
+from money import cur_symbol
 
 help_bp = Blueprint('help_bp', __name__, url_prefix='/help')
 
@@ -1579,6 +1580,20 @@ for _art in ARTICLES:
         _ENDPOINT_MAP[_ep] = _art
 
 
+def _local(value):
+    """Article text is written with ₦; show the cooperative's own currency."""
+    symbol = cur_symbol()
+    if symbol == '₦':
+        return value
+    if isinstance(value, str):
+        return value.replace('₦', symbol).replace('every naira', 'every amount')
+    if isinstance(value, dict):
+        return {k: _local(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_local(v) for v in value]
+    return value
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 
 @help_bp.route('/')
@@ -1587,7 +1602,7 @@ def knowledge_base():
     """Full searchable knowledge base."""
     # Group articles by category, preserve CATEGORIES order
     grouped: dict = {cat: [] for cat in CATEGORIES}
-    for art in ARTICLES:
+    for art in _local(ARTICLES):
         cat = art.get('category', 'Getting Started')
         grouped.setdefault(cat, []).append(art)
     # Drop empty categories
@@ -1611,9 +1626,9 @@ def article(slug):
     siblings = [a for a in ARTICLES
                 if a['category'] == art['category'] and a['slug'] != slug]
     return render_template('help/article.html',
-                           article=art,
+                           article=_local(art),
                            cat_meta=cat_meta,
-                           siblings=siblings)
+                           siblings=_local(siblings))
 
 
 @help_bp.route('/api/panel')
@@ -1635,8 +1650,8 @@ def panel_api():
         })
     return jsonify({
         'found':   True,
-        'title':   art['title'],
-        'summary': art['summary'],
+        'title':   _local(art['title']),
+        'summary': _local(art['summary']),
         'slug':    art['slug'],
-        'body':    art['body'],
+        'body':    _local(art['body']),
     })

@@ -12,6 +12,7 @@ transaction so the journal entry is atomic with the operation it records.
 
 import secrets
 from datetime import datetime
+from money import cur_symbol
 
 # Canonical account codes (mirror the seeded chart of accounts)
 CASH            = '1000'
@@ -882,7 +883,7 @@ def _reverse_savings_deposit(db, e, sid):
                           shares_value  = COALESCE(shares_value, 0) - ?
                   WHERE id = ?''', (amt, shr, sav['member_id']))
     _mark_savings_row_reversed(db, sid)
-    return f"Member savings reduced by ₦{amt:,.2f}."
+    return f"Member savings reduced by {cur_symbol()}{amt:,.2f}."
 
 
 def _reverse_savings_payout(db, e, sid):
@@ -905,7 +906,7 @@ def _reverse_savings_payout(db, e, sid):
                (paid, sav['member_id']))
     _mark_savings_row_reversed(db, sid)
 
-    note = f"Member savings restored by ₦{paid:,.2f}."
+    note = f"Member savings restored by {cur_symbol()}{paid:,.2f}."
     # A full payout can double as an exit (see the savings payout handler), and
     # reinstating a member is a membership decision, not a bookkeeping one — so
     # say so instead of quietly flipping their status back.
@@ -941,7 +942,7 @@ def _reverse_loan_repayment(db, e, sid):
     db.execute('UPDATE loans SET balance = ?, status = ?, completed_at = NULL WHERE id = ?',
                (restored, new_status, loan['id']))
     db.execute('UPDATE repayments SET reversed_at = ? WHERE id = ?', (datetime.now(), rep['id']))
-    return f"Loan {loan['loan_number'] or loan['id']} balance restored by ₦{float(rep['amount'] or 0):,.2f}."
+    return f"Loan {loan['loan_number'] or loan['id']} balance restored by {cur_symbol()}{float(rep['amount'] or 0):,.2f}."
 
 
 def _reverse_loan_adjustment(db, e, sid):
@@ -963,7 +964,7 @@ def _reverse_loan_adjustment(db, e, sid):
         if balance < amount:
             raise ValueError(
                 f"Cannot reverse this loan adjustment because loan {loan['loan_number'] or loan['id']} "
-                f"now has only ₦{balance:,.2f} outstanding."
+                f"now has only {cur_symbol()}{balance:,.2f} outstanding."
             )
         restored = round(balance - amount, 2)
 
@@ -973,7 +974,7 @@ def _reverse_loan_adjustment(db, e, sid):
                (max(restored, 0), status, completed_at, loan['id']))
     db.execute('UPDATE loan_adjustments SET reversed_at = ? WHERE id = ?',
                (datetime.now(), adj['id']))
-    return f"Loan {loan['loan_number'] or loan['id']} correction reversed by ₦{amount:,.2f}."
+    return f"Loan {loan['loan_number'] or loan['id']} correction reversed by {cur_symbol()}{amount:,.2f}."
 
 
 def _unapply_receipt(db, alloc):
@@ -1002,7 +1003,7 @@ def _reverse_va_savings(db, e, alloc_id):
     note = _reverse_savings_deposit(db, e, alloc['target_id'])
     _unapply_receipt(db, alloc)
     amt = float(alloc['amount'] or 0)
-    return ((note or '') + f" ₦{amt:,.2f} is unallocated again and can be applied elsewhere.").strip()
+    return ((note or '') + f" {cur_symbol()}{amt:,.2f} is unallocated again and can be applied elsewhere.").strip()
 
 
 def _reverse_va_loan(db, e, alloc_id):
@@ -1014,7 +1015,7 @@ def _reverse_va_loan(db, e, alloc_id):
     note = _reverse_loan_repayment(db, e, alloc['target_id'])
     _unapply_receipt(db, alloc)
     amt = float(alloc['amount'] or 0)
-    return ((note or '') + f" ₦{amt:,.2f} is unallocated again and can be applied elsewhere.").strip()
+    return ((note or '') + f" {cur_symbol()}{amt:,.2f} is unallocated again and can be applied elsewhere.").strip()
 
 
 def _reverse_member_receipt(db, e, receipt_id):
@@ -1050,7 +1051,7 @@ def _reverse_member_receipt(db, e, receipt_id):
     db.execute('UPDATE member_receipts SET reversed_at = ? WHERE id = ?',
                (datetime.now(), receipt_id))
     amount = float(receipt['amount'] or 0)
-    notes.append(f"Manual receipt {receipt['receipt_number']} reversed for ₦{amount:,.2f}.")
+    notes.append(f"Manual receipt {receipt['receipt_number']} reversed for {cur_symbol()}{amount:,.2f}.")
     return ' '.join(notes)
 
 
@@ -1070,7 +1071,7 @@ def _reverse_loan_fee_refund(db, e, loan_id):
     # Cancel the contra revenue row so the income report nets back to the original.
     db.execute("DELETE FROM revenue WHERE revenue_number = ?", (f'REV/REFUND/{loan_id}',))
     amt = float(row['amount'] or 0)
-    return (f"₦{amt:,.2f} refund undone; the loan is owed the fee again.")
+    return (f"{cur_symbol()}{amt:,.2f} refund undone; the loan is owed the fee again.")
 
 
 REVERSAL_HANDLERS = {

@@ -139,12 +139,12 @@
             </tr>
             <tr>
               <td class="fw-semibold">Lifetime Savings:</td>
-              <td class="fw-bold text-success">₦{{ "{:,.2f}".format(total_savings_ever) }}</td>
+              <td class="fw-bold text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(total_savings_ever) }}</td>
             </tr>
             <tr>
               <td class="fw-semibold">Outstanding Loans:</td>
               <td class="fw-bold {% if total_outstanding > 0 %}text-danger{% else %}text-success{% endif %}">
-                ₦{{ "{:,.2f}".format(total_outstanding) }}
+                {{ cur_symbol() }}{{ "{:,.2f}".format(total_outstanding) }}
               </td>
             </tr>
           </table>
@@ -156,16 +156,16 @@
         <div class="row">
           <div class="col-md-4">
             <span class="text-muted">Opening Savings Balance:</span>
-            <strong class="ms-2 text-success">₦{{ "{:,.2f}".format(ob_savings) }}</strong>
+            <strong class="ms-2 text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(ob_savings) }}</strong>
           </div>
           <div class="col-md-4">
             <span class="text-muted">Opening Loan Balance:</span>
-            <strong class="ms-2 text-danger">₦{{ "{:,.2f}".format(ob_loan) }}</strong>
+            <strong class="ms-2 text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(ob_loan) }}</strong>
           </div>
           <div class="col-md-4">
             <span class="text-muted">Opening Net Position:</span>
             <strong class="ms-2 {% if ob_savings - ob_loan >= 0 %}text-success{% else %}text-danger{% endif %}">
-              ₦{{ "{:,.2f}".format(ob_savings - ob_loan) }}
+              {{ cur_symbol() }}{{ "{:,.2f}".format(ob_savings - ob_loan) }}
             </strong>
           </div>
         </div>
@@ -188,11 +188,11 @@
             <th style="width:160px">Reference</th>
             <th>Description</th>
             <th>Method</th>
-            <th class="text-end">Debit (₦)<br><small class="fw-normal opacity-75">Loan Out</small></th>
-            <th class="text-end">Credit (₦)<br><small class="fw-normal opacity-75">Savings / Repmt</small></th>
-            <th class="text-end" style="background:#1a4a2e;color:#fff">Savings Bal (₦)</th>
-            <th class="text-end" style="background:#3d1a1a;color:#fff">Loan Bal (₦)</th>
-            <th class="text-end" style="background:#1a3d4a;color:#fff">Net (₦)</th>
+            <th class="text-end">Debit ({{ cur_symbol() }})<br><small class="fw-normal opacity-75">Loan Out</small></th>
+            <th class="text-end">Credit ({{ cur_symbol() }})<br><small class="fw-normal opacity-75">Savings / Repmt</small></th>
+            <th class="text-end" style="background:#1a4a2e;color:#fff">Savings Bal ({{ cur_symbol() }})</th>
+            <th class="text-end" style="background:#3d1a1a;color:#fff">Loan Bal ({{ cur_symbol() }})</th>
+            <th class="text-end" style="background:#1a3d4a;color:#fff">Net ({{ cur_symbol() }})</th>
           </tr>
         </thead>
         <tbody>
@@ -203,9 +203,9 @@
             <td colspan="3"><em>Opening Balance</em></td>
             <td></td>
             <td></td>
-            <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(ob_savings) }}</td>
-            <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(ob_loan) }}</td>
-            <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(ob_savings - ob_loan) }}</td>
+            <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(ob_savings) }}</td>
+            <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(ob_loan) }}</td>
+            <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(ob_savings - ob_loan) }}</td>
           </tr>
 
           {% for e in ledger %}
@@ -217,27 +217,27 @@
               {{ e.description }}
               {% if e.late_fee > 0 %}
                 <span class="badge bg-warning text-dark ms-1" style="font-size:.7rem">
-                  Late fee ₦{{ "{:,.2f}".format(e.late_fee) }}
+                  Late fee {{ cur_symbol() }}{{ "{:,.2f}".format(e.late_fee) }}
                 </span>
               {% endif %}
             </td>
             <td class="small text-muted">{{ e.method }}</td>
             <td class="text-end">
               {% if e.debit > 0 %}
-                <span class="text-primary fw-semibold">₦{{ "{:,.2f}".format(e.debit) }}</span>
+                <span class="text-primary fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(e.debit) }}</span>
               {% else %}—{% endif %}
             </td>
             <td class="text-end">
               {% if e.credit > 0 %}
-                <span class="text-success fw-semibold">₦{{ "{:,.2f}".format(e.credit) }}</span>
+                <span class="text-success fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(e.credit) }}</span>
               {% else %}—{% endif %}
             </td>
-            <td class="text-end running-bal">₦{{ "{:,.2f}".format(e.run_savings) }}</td>
+            <td class="text-end running-bal">{{ cur_symbol() }}{{ "{:,.2f}".format(e.run_savings) }}</td>
             <td class="text-end {% if e.run_loan > 0 %}text-danger{% else %}text-muted{% endif %}">
-              ₦{{ "{:,.2f}".format(e.run_loan) }}
+              {{ cur_symbol() }}{{ "{:,.2f}".format(e.run_loan) }}
             </td>
             <td class="text-end fw-semibold {% if e.net >= 0 %}text-success{% else %}text-danger{% endif %}">
-              ₦{{ "{:,.2f}".format(e.net) }}
+              {{ cur_symbol() }}{{ "{:,.2f}".format(e.net) }}
             </td>
           </tr>
           {% else %}
@@ -254,9 +254,9 @@
             <td class="ps-3" colspan="5">Closing Balance ({{ to_date }})</td>
             <td></td>
             <td></td>
-            <td class="text-end text-success">₦{{ "{:,.2f}".format(cb_savings) }}</td>
-            <td class="text-end {% if cb_loan > 0 %}text-danger{% else %}text-success{% endif %}">₦{{ "{:,.2f}".format(cb_loan) }}</td>
-            <td class="text-end {% if cb_net >= 0 %}text-success{% else %}text-danger{% endif %}">₦{{ "{:,.2f}".format(cb_net) }}</td>
+            <td class="text-end text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(cb_savings) }}</td>
+            <td class="text-end {% if cb_loan > 0 %}text-danger{% else %}text-success{% endif %}">{{ cur_symbol() }}{{ "{:,.2f}".format(cb_loan) }}</td>
+            <td class="text-end {% if cb_net >= 0 %}text-success{% else %}text-danger{% endif %}">{{ cur_symbol() }}{{ "{:,.2f}".format(cb_net) }}</td>
           </tr>
         </tbody>
       </table>
@@ -271,25 +271,25 @@
         <div class="col-6 col-md-3">
           <div class="border rounded p-3 text-center">
             <div class="small text-muted">Savings Deposited</div>
-            <div class="h5 text-success mb-0">₦{{ "{:,.2f}".format(period_savings_in) }}</div>
+            <div class="h5 text-success mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(period_savings_in) }}</div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="border rounded p-3 text-center">
             <div class="small text-muted">Loans Disbursed</div>
-            <div class="h5 text-primary mb-0">₦{{ "{:,.2f}".format(period_loans_out) }}</div>
+            <div class="h5 text-primary mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(period_loans_out) }}</div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="border rounded p-3 text-center">
             <div class="small text-muted">Loan Repayments</div>
-            <div class="h5 text-info mb-0">₦{{ "{:,.2f}".format(period_repaid) }}</div>
+            <div class="h5 text-info mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(period_repaid) }}</div>
           </div>
         </div>
         <div class="col-6 col-md-3">
           <div class="border rounded p-3 text-center">
             <div class="small text-muted">Late Fees Paid</div>
-            <div class="h5 text-warning mb-0">₦{{ "{:,.2f}".format(period_late_fees) }}</div>
+            <div class="h5 text-warning mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(period_late_fees) }}</div>
           </div>
         </div>
       </div>
@@ -298,20 +298,20 @@
         <div class="col-md-4">
           <div class="border rounded p-3 text-center bg-success bg-opacity-10">
             <div class="small text-muted">Closing Savings Balance</div>
-            <div class="h4 text-success mb-0">₦{{ "{:,.2f}".format(cb_savings) }}</div>
+            <div class="h4 text-success mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(cb_savings) }}</div>
           </div>
         </div>
         <div class="col-md-4">
           <div class="border rounded p-3 text-center bg-danger bg-opacity-10">
             <div class="small text-muted">Outstanding Loan Balance</div>
-            <div class="h4 text-danger mb-0">₦{{ "{:,.2f}".format(cb_loan) }}</div>
+            <div class="h4 text-danger mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(cb_loan) }}</div>
           </div>
         </div>
         <div class="col-md-4">
           <div class="border rounded p-3 text-center {% if cb_net >= 0 %}bg-success{% else %}bg-danger{% endif %} bg-opacity-10">
             <div class="small text-muted">Net Position</div>
             <div class="h4 {% if cb_net >= 0 %}text-success{% else %}text-danger{% endif %} mb-0">
-              ₦{{ "{:,.2f}".format(cb_net) }}
+              {{ cur_symbol() }}{{ "{:,.2f}".format(cb_net) }}
             </div>
           </div>
         </div>

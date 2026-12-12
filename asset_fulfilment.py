@@ -10,6 +10,7 @@ import repayment_start
 from asset_schemes import delivery_cleared, schedule_snapshot
 from database import last_insert_id
 from ledger import LOANS_RECEIVABLE, post_journal_required
+from money import cur_symbol
 
 
 def activate_delivered_asset(db, order, actor_id, actor_name, channel, confirmation_note=''):
@@ -98,5 +99,5 @@ def pay_member(db, order, bank_account, reference, actor_id, actor_name):
     update_asset_documents(db, order['id'], invoice_status='paid_to_member_loan_active')
     db.execute("""INSERT INTO asset_order_events (order_id,stage,action,actor_id,actor_name,comment)
         VALUES (?,'payment','paid_to_member',?,?,?)""",
-               (order['id'], actor_id, actor_name, f'₦{amount:,.2f} paid ({reference}); loan {loan_number} activated'))
+               (order['id'], actor_id, actor_name, f'{cur_symbol()}{amount:,.2f} paid ({reference}); loan {loan_number} activated'))
     return loan_id, loan_number

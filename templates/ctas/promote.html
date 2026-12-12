@@ -58,11 +58,11 @@
                     <h6 class="card-title">This cycle</h6>
                     <div class="small">
                         <div class="d-flex justify-content-between"><span class="text-muted">Contribution</span>
-                            <span>₦{{ "{:,.0f}".format(cycle.contribution_amount or 0) }} / {{ (cycle.frequency or 'monthly')|replace('ly','') }}</span></div>
+                            <span>{{ cur_symbol() }}{{ "{:,.0f}".format(cycle.contribution_amount or 0) }} / {{ (cycle.frequency or 'monthly')|replace('ly','') }}</span></div>
                         <div class="d-flex justify-content-between"><span class="text-muted">Periods</span>
                             <span>{{ cycle.periods or cycle.duration_months }}</span></div>
                         <div class="d-flex justify-content-between"><span class="text-muted">Target payout</span>
-                            <span class="fw-bold">₦{{ "{:,.0f}".format((cycle.contribution_amount or 0) * (cycle.periods or cycle.duration_months or 0)) }}</span></div>
+                            <span class="fw-bold">{{ cur_symbol() }}{{ "{:,.0f}".format((cycle.contribution_amount or 0) * (cycle.periods or cycle.duration_months or 0)) }}</span></div>
                         {% if cycle.ballot_date %}<div class="d-flex justify-content-between"><span class="text-muted">Ballot</span>
                             <span>{{ cycle.ballot_date }}</span></div>{% endif %}
                     </div>

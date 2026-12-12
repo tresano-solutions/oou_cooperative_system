@@ -24,20 +24,20 @@
   </div>
   <div class="card-body">
     {% if not tracking.has_schedule %}
-      <div class="alert alert-secondary py-2 mb-0">{{ tracking.source }} Payments received so far: <strong>&#8358;{{ n(tracking.paid_total) }}</strong>. See the loan statement below for each payment.</div>
+      <div class="alert alert-secondary py-2 mb-0">{{ tracking.source }} Payments received so far: <strong>{{ cur_symbol() }}{{ n(tracking.paid_total) }}</strong>. See the loan statement below for each payment.</div>
     {% else %}
     <div class="lt-grid">
       <div class="lt-stat"><span>Status</span><strong><span class="lt-pill lt-{{ tracking.status|replace(' ', '')|replace('-', '') }}">{{ tracking.status }}</span></strong></div>
-      <div class="lt-stat"><span>Agreed total</span><strong>&#8358;{{ n(tracking.agreed_total) }}</strong></div>
-      <div class="lt-stat"><span>Scheduled to date</span><strong>&#8358;{{ n(tracking.scheduled_to_date) }}</strong></div>
-      <div class="lt-stat"><span>Paid to date</span><strong>&#8358;{{ n(tracking.paid_total) }}</strong></div>
-      <div class="lt-stat"><span>{{ 'Arrears' if tracking.gap > 0 else 'Ahead by' }}</span><strong class="{{ 'lt-behind' if tracking.gap > 0 else ('lt-ahead' if tracking.gap < 0 else '') }}">&#8358;{{ n(tracking.gap|abs) }}</strong></div>
-      <div class="lt-stat"><span>Recorded balance</span><strong>&#8358;{{ n(tracking.balance) }}</strong></div>
+      <div class="lt-stat"><span>Agreed total</span><strong>{{ cur_symbol() }}{{ n(tracking.agreed_total) }}</strong></div>
+      <div class="lt-stat"><span>Scheduled to date</span><strong>{{ cur_symbol() }}{{ n(tracking.scheduled_to_date) }}</strong></div>
+      <div class="lt-stat"><span>Paid to date</span><strong>{{ cur_symbol() }}{{ n(tracking.paid_total) }}</strong></div>
+      <div class="lt-stat"><span>{{ 'Arrears' if tracking.gap > 0 else 'Ahead by' }}</span><strong class="{{ 'lt-behind' if tracking.gap > 0 else ('lt-ahead' if tracking.gap < 0 else '') }}">{{ cur_symbol() }}{{ n(tracking.gap|abs) }}</strong></div>
+      <div class="lt-stat"><span>Recorded balance</span><strong>{{ cur_symbol() }}{{ n(tracking.balance) }}</strong></div>
     </div>
     <p class="small text-muted mb-2">{{ tracking.source }}. Instalments due: {{ tracking.due_count }} of {{ tracking.rows|length }}. A payment received by the end of the due month counts as on time.
-      {% if tracking.last_payment %}Last payment: &#8358;{{ n(tracking.last_payment[1]) }} on {{ tracking.last_payment[0].strftime('%d %b %Y') }}.{% else %}No payment recorded yet.{% endif %}</p>
+      {% if tracking.last_payment %}Last payment: {{ cur_symbol() }}{{ n(tracking.last_payment[1]) }} on {{ tracking.last_payment[0].strftime('%d %b %Y') }}.{% else %}No payment recorded yet.{% endif %}</p>
     {% if tracking.balance_gap is not none %}
-    <div class="lt-note">The recorded balance differs from the agreed total less payments by <strong>&#8358;{{ n(tracking.balance_gap|abs) }}</strong>
+    <div class="lt-note">The recorded balance differs from the agreed total less payments by <strong>{{ cur_symbol() }}{{ n(tracking.balance_gap|abs) }}</strong>
       ({{ 'higher' if tracking.balance_gap > 0 else 'lower' }}). This usually means a correction, an opening balance or a settlement adjustment. Check the statement and journals below.</div>
     {% endif %}
     <div class="table-responsive">

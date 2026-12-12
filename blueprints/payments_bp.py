@@ -23,6 +23,7 @@ from security import log_audit
 from utils import finite_float, audit, member_for_user, split_repayment
 from ledger import (post_journal_required, get_default_cash_account, MEMBER_DEPOSITS, LOANS_RECEIVABLE,
                     LOAN_INTEREST_INCOME)
+from money import cur_symbol
 
 payments_bp = Blueprint('payments', __name__)
 
@@ -483,9 +484,9 @@ def _notify_member_of_receipt(db, receipt_id):
             return
         amount = float(row['amount'] or 0)
         if row['status'] == 'allocated':
-            message = f'We received your transfer of ₦{amount:,.2f} and applied it to your account.'
+            message = f'We received your transfer of {cur_symbol()}{amount:,.2f} and applied it to your account.'
         else:
-            message = (f'We received your transfer of ₦{amount:,.2f}. '
+            message = (f'We received your transfer of {cur_symbol()}{amount:,.2f}. '
                        'It will be applied to your account shortly.')
         notify(db, row['user_id'], 'Payment received', message,
                notification_type='success')

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from flask import render_template
 from email_service import send_email_detailed
+from money import cur_code
 
 log = logging.getLogger(__name__)
 
@@ -67,8 +68,8 @@ def dispatch_completions(db, limit=30):
                                        repayment=rep, audience=row['audience'])
                 text = (f"{title}\nLoan: {loan['loan_number']}\n"
                         f"Member: {member['first_name']} {member['last_name']}\n"
-                        f"Final payment: NGN {float(rep['amount']):,.2f}\n"
-                        f"Settlement date: {str(rep['date'])[:10]}\nOutstanding balance: NGN 0.00\n"
+                        f"Final payment: {cur_code()} {float(rep['amount']):,.2f}\n"
+                        f"Settlement date: {str(rep['date'])[:10]}\nOutstanding balance: {cur_code()} 0.00\n"
                         'This confirmation applies to this loan only. Sign in to review your statement.')
                 result = send_email_detailed(row['recipient'], f"{title} - {loan['loan_number']}", html, text)
                 ok = bool(result.get('ok'))

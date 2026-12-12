@@ -115,7 +115,7 @@
                             {% endif %}
                         </td>
                         <td>{{ item.month or '' }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(item.amount or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(item.amount or 0) }}</td>
                         <td class="text-end">
                             {% if item.member_id %}
                             <a class="btn btn-outline-secondary btn-sm"

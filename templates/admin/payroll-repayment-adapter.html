@@ -157,9 +157,9 @@
     <div class="adp-stat"><span>Needs action</span><strong>{{ summary.attention }}</strong><small>unmatched or blocked</small></div>
   </div>
   <div class="adp-stats adp-money">
-    <div class="adp-stat is-money"><span>Loan deductions</span><strong>&#8358;{{ naira(totals.amount) }}</strong></div>
-    {% if combined %}<div class="adp-stat is-money"><span>Savings</span><strong>&#8358;{{ naira(totals.savings_amount) }}</strong></div>
-    <div class="adp-stat is-money"><span>Subscriptions</span><strong>&#8358;{{ naira(totals.subscription_amount) }}</strong><small>separate fee, not exported</small></div>{% endif %}
+    <div class="adp-stat is-money"><span>Loan deductions</span><strong>{{ cur_symbol() }}{{ naira(totals.amount) }}</strong></div>
+    {% if combined %}<div class="adp-stat is-money"><span>Savings</span><strong>{{ cur_symbol() }}{{ naira(totals.savings_amount) }}</strong></div>
+    <div class="adp-stat is-money"><span>Subscriptions</span><strong>{{ cur_symbol() }}{{ naira(totals.subscription_amount) }}</strong><small>separate fee, not exported</small></div>{% endif %}
   </div>
   {% if columns %}<p class="adp-hint mb-1"><strong>Columns read:</strong> {% for field, header in columns.items() %}{{ field_labels[field] }} &larr; &ldquo;{{ header }}&rdquo;{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>{% endif %}
   {% for note in control_warnings %}<div class="alert alert-warning py-2" role="status">{{ note }} Check the HR file before relying on these figures.</div>{% endfor %}
@@ -271,8 +271,8 @@
     <div class="adp-bar" role="region" aria-label="Export summary">
       <div class="figures">
         <div><span class="lbl">Rows confirmed</span><strong id="adp-n">0</strong></div>
-        <div><span class="lbl">Loan repayments</span><strong>&#8358;<span id="adp-loan">0.00</span></strong></div>
-        {% if combined %}<div><span class="lbl">Salary savings</span><strong>&#8358;<span id="adp-sav">0.00</span></strong></div>{% endif %}
+        <div><span class="lbl">Loan repayments</span><strong>{{ cur_symbol() }}<span id="adp-loan">0.00</span></strong></div>
+        {% if combined %}<div><span class="lbl">Salary savings</span><strong>{{ cur_symbol() }}<span id="adp-sav">0.00</span></strong></div>{% endif %}
         <div><span class="lbl">Gap vs HR file</span><strong id="adp-gap-total">None</strong> <a href="#adp-recon" class="small" id="adp-gap-link" hidden>See why</a></div>
       </div>
       <button name="action" value="export" class="btn btn-primary btn-lg" id="adp-export"><i class="fas fa-download" aria-hidden="true"></i> {% if combined %}Download Loan &amp; Savings Schedules{% else %}Download Approved Repayments{% endif %}</button>
@@ -360,7 +360,7 @@
         const total = gapLoan + gapSav, flagged = Math.abs(gapLoan) > 0.005 || Math.abs(gapSav) > 0.005;
         const gapBox = document.getElementById('adp-gap-total');
         gapBox.className = flagged ? 'is-gap' : 'is-clear';
-        gapBox.textContent = flagged ? '\u20A6' + fmt(Math.abs(total)) : 'None';
+        gapBox.textContent = flagged ? '{{ cur_symbol() }}' + fmt(Math.abs(total)) : 'None';
         document.getElementById('adp-gap-link').hidden = !flagged;
         document.getElementById('adp-gap-filter').textContent = 'Not in the files (' + inGap.size + ')';
         // Reasons, grouped; each row is a link that jumps to it.
@@ -368,11 +368,11 @@
         let html = '';
         ['unmatched', 'blocked', 'allocation', 'rounding', 'excluded', 'unconfirmed'].filter(k => gaps[k]).forEach(k => {
           const list = gaps[k], sum = list.reduce((acc, g) => acc + g.amount, 0);
-          html += '<details class="adp-gapgroup"' + (k === 'unconfirmed' ? '' : ' open') + '><summary>' + esc(CATEGORY[k]) + ' &mdash; ' + list.length + ' item(s), &#8358;' + fmt(sum) + '</summary><ul>';
+          html += '<details class="adp-gapgroup"' + (k === 'unconfirmed' ? '' : ' open') + '><summary>' + esc(CATEGORY[k]) + ' &mdash; ' + list.length + ' item(s), {{ cur_symbol() }}' + fmt(sum) + '</summary><ul>';
           list.forEach(g => {
             html += '<li><button type="button" class="btn btn-link btn-sm p-0" data-goto="' + esc(g.r.dataset.row) + '">Row ' + esc(g.r.dataset.row) + '</button>'
               + '<span>' + esc(g.r.dataset.name || 'No name') + '</span><span class="adp-hint">' + esc(g.kind) + ': ' + esc(g.why) + '</span>'
-              + '<span class="amt">&#8358;' + fmt(g.amount) + '</span></li>';
+              + '<span class="amt">{{ cur_symbol() }}' + fmt(g.amount) + '</span></li>';
           });
           html += '</ul></details>';
         });

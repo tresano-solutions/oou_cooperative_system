@@ -8,7 +8,7 @@
         <div>
             <h2><i class="fas fa-arrow-down-long"></i> Transfer received</h2>
             <p class="text-muted mb-0">
-                &#8358;{{ "{:,.2f}".format(receipt.amount or 0) }} paid into
+                {{ cur_symbol() }}{{ "{:,.2f}".format(receipt.amount or 0) }} paid into
                 <span class="font-monospace">{{ receipt.account_number or 'an unknown account' }}</span>
                 on {{ receipt.received_at | fmtdt }}
             </p>
@@ -37,8 +37,8 @@
         </div></div></div>
         <div class="col-md-4"><div class="card h-100"><div class="card-body">
             <div class="text-muted small">Still to apply</div>
-            <div class="h4 mb-0">&#8358;{{ "{:,.2f}".format(outstanding) }}</div>
-            <small class="text-muted">of &#8358;{{ "{:,.2f}".format(receipt.amount or 0) }}</small>
+            <div class="h4 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(outstanding) }}</div>
+            <small class="text-muted">of {{ cur_symbol() }}{{ "{:,.2f}".format(receipt.amount or 0) }}</small>
         </div></div></div>
     </div>
 
@@ -87,7 +87,7 @@
 
             <hr>
             <p class="text-muted small mb-2">Or split it yourself. The total cannot exceed
-                &#8358;{{ "{:,.2f}".format(outstanding) }}.</p>
+                {{ cur_symbol() }}{{ "{:,.2f}".format(outstanding) }}.</p>
             <form method="post" action="{{ url_for('virtual_accounts.apply_receipt', receipt_id=receipt.id) }}"
                   class="row g-3">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -98,7 +98,7 @@
                     <label class="form-label">Target Advance</label>
                     <input type="number" step="0.01" min="0" class="form-control" name="ctas_amount"
                            placeholder="0.00">
-                    <small class="text-muted">&#8358;{{ "{:,.2f}".format(ctas_owed) }} owed</small>
+                    <small class="text-muted">{{ cur_symbol() }}{{ "{:,.2f}".format(ctas_owed) }} owed</small>
                 </div>
                 {% endif %}
                 {% if loans %}
@@ -108,7 +108,7 @@
                         <option value="">— none —</option>
                         {% for l in loans %}
                         <option value="{{ l.id }}">{{ l.loan_number }} — owes
-                            &#8358;{{ "{:,.2f}".format(l.balance or 0) }}</option>
+                            {{ cur_symbol() }}{{ "{:,.2f}".format(l.balance or 0) }}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -148,7 +148,7 @@
                             {% elif a.target == 'ctas' %}Target Advance
                             {% else %}Savings{% endif %}
                         </td>
-                        <td>&#8358;{{ "{:,.2f}".format(a.amount or 0) }}</td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(a.amount or 0) }}</td>
                         <td>{% if a.reversed_at %}
                             <span class="badge bg-secondary">reversed</span>
                             {% else %}<span class="badge bg-success">applied</span>{% endif %}</td>

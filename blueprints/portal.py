@@ -25,6 +25,7 @@ from utils import (finite_float, audit, notify_member, notify, compute_loan_sche
 import loan_workflow as lw
 import loan_alerts as la
 from loan_pdf import build_loan_application_pdf
+from money import cur_code, cur_symbol
 
 portal = Blueprint('portal', __name__)
 STAFF_ROLES = {'admin', 'treasurer', 'secretary', 'exco'}
@@ -894,7 +895,7 @@ def apply_loan_member():
             # Eligibility uses the savings ledger (source of truth).
             savings_balance = member_savings_balance(db, member['id'])
             if savings_balance < 50000:
-                flash(f'Minimum savings of ₦50,000 required (yours: ₦{savings_balance:,.2f}).', 'danger')
+                flash(f'Minimum savings of {cur_symbol()}50,000 required (yours: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
                 return redirect(url_for('portal.apply_loan_member'))
 
             if has_unpaid_loan_of_type(db, member['id'], purpose):
@@ -903,7 +904,7 @@ def apply_loan_member():
 
             max_loan = loan_limits.eligible_amount(db, savings_balance, purpose)
             if amount > max_loan:
-                flash(f'Maximum loan amount is ₦{max_loan:,.2f} — '
+                flash(f'Maximum loan amount is {cur_symbol()}{max_loan:,.2f} — '
                       f'{loan_limits.eligibility_note(db, savings_balance)}', 'danger')
                 return redirect(url_for('portal.apply_loan_member'))
 
@@ -968,13 +969,13 @@ def apply_loan_member():
                 if g['email']:
                     notify_member(db, g['email'], 'Guarantor Request',
                                   f"{member['first_name']} {member['last_name']} asked you to guarantee "
-                                  f"a ₦{amount:,.2f} loan. Please review and respond.",
+                                  f"a {cur_symbol()}{amount:,.2f} loan. Please review and respond.",
                                   'warning', '/my-guarantor-requests')
                     send_guarantor_request_email(g['email'], g, member, loan_number, amount)
 
             db.commit()
             audit(db, 'MEMBER_LOAN_APPLICATION', 'loans',
-                  f"Member {member['id']} applied for ₦{amount:,.2f} {purpose} loan – {loan_number}")
+                  f"Member {member['id']} applied for {cur_symbol()}{amount:,.2f} {purpose} loan – {loan_number}")
             # Log the request and alert the President, Treasurer, General Secretary
             # and exco right now — with the full application attached as a PDF.
             la.notify_loan_submitted(db, loan_id, channel='member_portal')
@@ -1020,7 +1021,7 @@ def change_savings_request():
         try:
             new_amount_val = float(new_amount)
             if new_amount_val < 5000:
-                flash('Minimum monthly savings is ₦5,000 (bye-laws 8.2.2).', 'danger')
+                flash(f'Minimum monthly savings is {cur_symbol()}5,000 (bye-laws 8.2.2).', 'danger')
                 return redirect(url_for('portal.change_savings_request'))
 
             current_amt = float(member['monthly_savings'] or 0)
@@ -1053,7 +1054,7 @@ def change_savings_request():
             member_name = f"{member['first_name']} {member['last_name']}"
             summary = (f"{member_name} (#{member['member_number']}) "
                        f"requests to change monthly savings from "
-                       f"₦{current_amt:,.2f} to ₦{new_amount_val:,.2f}. "
+                       f"{cur_symbol()}{current_amt:,.2f} to {cur_symbol()}{new_amount_val:,.2f}. "
                        f"Reason: {reason or '—'}{assisted.note()}")
 
             for officer in officers:
@@ -1068,7 +1069,7 @@ def change_savings_request():
                         current_amt, new_amount_val, reason, review_url)
 
             audit(db, 'SAVINGS_CHANGE_REQUEST', 'members',
-                  f"Member {member['id']} requested savings change to ₦{new_amount_val:,.2f}")
+                  f"Member {member['id']} requested savings change to {cur_symbol()}{new_amount_val:,.2f}")
             db.commit()
             flash('Your request has been submitted and will be reviewed by the cooperative office.', 'success')
             return redirect(url_for('portal.member_portal'))
@@ -1790,7 +1791,7 @@ def member_statement(member_id):
         total_loans   = sum(l['balance'] for l in active_loans)
 
         summary = Table([
-            ['Description', 'Amount (₦)'],
+            ['Description', f'Amount ({cur_code()})'],
             ['Total Savings',      f"{total_savings:,.2f}"],
             ['Active Loan Balance', f"{total_loans:,.2f}"],
             ['Net Position',       f"{total_savings - total_loans:,.2f}"],
@@ -1814,9 +1815,9 @@ def member_statement(member_id):
             s_data.append([
                 s['date'][:10] if s['date'] else '',
                 s['month'],
-                f"₦{base:,.2f}",
-                f"₦{s['late_fee']:,.2f}" if s['late_fee'] else '-',
-                f"₦{s['amount']:,.2f}",
+                f"{cur_code()} {base:,.2f}",
+                f"{cur_code()} {s['late_fee']:,.2f}" if s['late_fee'] else '-',
+                f"{cur_code()} {s['amount']:,.2f}",
             ])
         if len(s_data) > 1:
             t = Table(s_data, colWidths=[1.2*inch]*5)
@@ -1839,7 +1840,7 @@ def member_statement(member_id):
         for l in loan_rows:
             l_data.append([
                 l['loan_number'], l['purpose'] or '-',
-                f"₦{l['amount']:,.2f}", f"₦{l['balance']:,.2f}", l['status'].title()
+                f"{cur_code()} {l['amount']:,.2f}", f"{cur_code()} {l['balance']:,.2f}", l['status'].title()
             ])
         if len(l_data) > 1:
             t2 = Table(l_data, colWidths=[1.5*inch, 1.2*inch, 1.2*inch, 1.2*inch, 1.0*inch])

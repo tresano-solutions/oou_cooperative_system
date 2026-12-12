@@ -54,7 +54,7 @@
         <h6 class="card-title">What happens next</h6>
         <ol class="text-muted small mb-0">
             <li>You pay your <strong>period {{ due.period_number }}</strong> contribution of
-                <strong>₦{{ "{:,.2f}".format(amount) }}</strong> now, by card.</li>
+                <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(amount) }}</strong> now, by card.</li>
             <li>Your card is saved securely by our payment provider — this system never sees your card number.</li>
             <li>Each later contribution is charged automatically on its due date.</li>
             <li>You can cancel any time from this page.</li>
@@ -66,7 +66,7 @@
         <div class="card border-primary"><div class="card-body">
             <div class="d-flex justify-content-between mb-3">
                 <span class="text-muted">Amount to pay now</span>
-                <strong class="fs-5">₦{{ "{:,.2f}".format(amount) }}</strong>
+                <strong class="fs-5">{{ cur_symbol() }}{{ "{:,.2f}".format(amount) }}</strong>
             </div>
             <div class="mb-3"><label class="form-label">Type your full name to authorise *</label>
                 <input class="form-control" name="signature_name" required
@@ -76,7 +76,7 @@
                 <label class="form-check-label small" for="consent">{{ consent }}</label>
             </div>
             <button class="btn btn-primary w-100">
-                <i class="fas fa-lock"></i> Pay ₦{{ "{:,.2f}".format(amount) }} &amp; set up automatic payment</button>
+                <i class="fas fa-lock"></i> Pay {{ cur_symbol() }}{{ "{:,.2f}".format(amount) }} &amp; set up automatic payment</button>
             <div class="form-text text-center mt-2">Secured by our payment provider.</div>
         </div></div>
     </form>

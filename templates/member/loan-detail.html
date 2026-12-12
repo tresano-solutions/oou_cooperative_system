@@ -72,7 +72,7 @@
                             <table class="table table-borderless">
                                 <tr>
                                     <th>Principal Amount:</th>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                 </tr>
                                 <tr>
                                     <th>Interest Rate:</th>
@@ -84,11 +84,11 @@
                                 </tr>
                                 <tr>
                                     <th>Monthly Payment:</th>
-                                    <td><strong>₦{{ "{:,.2f}".format(loan.monthly_payment) }}</strong></td>
+                                    <td><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.monthly_payment) }}</strong></td>
                                 </tr>
                                 <tr>
                                     <th>Total Repayment:</th>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                                 </tr>
                             </table>
                         </div>
@@ -100,12 +100,12 @@
                         <div class="col-md-4 text-center">
                             <h6>Outstanding Balance</h6>
                             <h3 class="{{ 'text-danger' if loan.is_disbursed else 'text-muted' }}">
-                                {% if loan.is_disbursed %}₦{{ "{:,.2f}".format(loan.balance) }}{% else %}Not disbursed{% endif %}
+                                {% if loan.is_disbursed %}{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}{% else %}Not disbursed{% endif %}
                             </h3>
                         </div>
                         <div class="col-md-4 text-center">
                             <h6>Total Paid</h6>
-                            <h3 class="text-success">₦{{ "{:,.2f}".format(loan.total_repayment - loan.balance if loan.is_disbursed else 0) }}</h3>
+                            <h3 class="text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment - loan.balance if loan.is_disbursed else 0) }}</h3>
                         </div>
                         <div class="col-md-4 text-center">
                             <h6>Progress</h6>
@@ -211,10 +211,10 @@
                                 <tr class="{{ 'table-success' if installment.paid }}">
                                     <td>{{ installment.month }}</td>
                                     <td>{{ installment.due_date|fmtdt('%d/%m/%Y') }}</td>
-                                    <td>₦{{ "{:,.2f}".format(installment.payment) }}</td>
-                                    <td>₦{{ "{:,.2f}".format(installment.principal) }}</td>
-                                    <td>₦{{ "{:,.2f}".format(installment.interest) }}</td>
-                                    <td>₦{{ "{:,.2f}".format(installment.balance) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(installment.payment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(installment.principal) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(installment.interest) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(installment.balance) }}</td>
                                     <td>
                                         {% if installment.paid %}
                                         <span class="badge bg-success">Paid</span>
@@ -255,9 +255,9 @@
                                 {% for payment in payments %}
                                 <tr>
                                     <td>{{ payment.date|fmtdt('%d/%m/%Y') }}</td>
-                                    <td>₦{{ "{:,.2f}".format(payment.amount) }}</td>
-                                    <td>₦{{ "{:,.2f}".format(payment.principal_paid) }}</td>
-                                    <td>₦{{ "{:,.2f}".format(payment.interest_paid) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(payment.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(payment.principal_paid) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(payment.interest_paid) }}</td>
                                     <td>{{ payment.payment_method|title }}</td>
                                     <td>
                                         <a href="#" onclick="viewReceipt('{{ payment.receipt_number }}')">
@@ -317,15 +317,15 @@
                     <ul class="list-group list-group-flush">
                         <li class="list-group-item d-flex justify-content-between">
                             <span>Disbursed Amount:</span>
-                            <strong>{% if loan.is_disbursed %}₦{{ "{:,.2f}".format(loan.disbursed_amount) }}{% else %}Not disbursed{% endif %}</strong>
+                            <strong>{% if loan.is_disbursed %}{{ cur_symbol() }}{{ "{:,.2f}".format(loan.disbursed_amount) }}{% else %}Not disbursed{% endif %}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span>Application Fee:</span>
-                            <strong>₦{{ "{:,.2f}".format(loan.application_fee) }}</strong>
+                            <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.application_fee) }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span>Insurance Premium:</span>
-                            <strong>₦{{ "{:,.2f}".format(loan.insurance_premium) }}</strong>
+                            <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.insurance_premium) }}</strong>
                         </li>
                         <li class="list-group-item d-flex justify-content-between">
                             <span>Guarantors:</span>
@@ -429,15 +429,15 @@ function contactSupport() {
           </div>
           <div class="mb-3">
             <label class="form-label fw-semibold">Loan</label>
-            <input type="text" class="form-control" value="{{ loan.loan_number }} — ₦{{ '{:,.2f}'.format(loan.balance) }} outstanding" readonly>
+            <input type="text" class="form-control" value="{{ loan.loan_number }} — {{ cur_symbol() }}{{ '{:,.2f}'.format(loan.balance) }} outstanding" readonly>
           </div>
           <div class="mb-3">
-            <label class="form-label fw-semibold">Amount to Pay (₦) <span class="text-danger">*</span></label>
+            <label class="form-label fw-semibold">Amount to Pay ({{ cur_symbol() }}) <span class="text-danger">*</span></label>
             <input type="number" class="form-control" name="amount" required
                    min="100" step="0.01"
                    max="{{ loan.balance }}"
                    value="{{ loan.monthly_payment }}">
-            <div class="form-text">Monthly instalment is ₦{{ '{:,.2f}'.format(loan.monthly_payment) }}. Outstanding balance: ₦{{ '{:,.2f}'.format(loan.balance) }}.</div>
+            <div class="form-text">Monthly instalment is {{ cur_symbol() }}{{ '{:,.2f}'.format(loan.monthly_payment) }}. Outstanding balance: {{ cur_symbol() }}{{ '{:,.2f}'.format(loan.balance) }}.</div>
           </div>
         </div>
         <div class="modal-footer">

@@ -39,7 +39,7 @@
 
     {% if sched %}
         {% if not sched.distributable %}
-            <div class="alert alert-warning">No net surplus for {{ from_date }} to {{ to_date }} — nothing to distribute (net surplus ₦{{ "{:,.2f}".format(sched.net_surplus) }}).</div>
+            <div class="alert alert-warning">No net surplus for {{ from_date }} to {{ to_date }} — nothing to distribute (net surplus {{ cur_symbol() }}{{ "{:,.2f}".format(sched.net_surplus) }}).</div>
         {% else %}
         <div class="row">
             <div class="col-lg-5">
@@ -47,13 +47,13 @@
                     <div class="card-header bg-success text-white"><h6 class="mb-0">Surplus Appropriation</h6></div>
                     <div class="card-body">
                         <table class="table mb-0">
-                            <tr><td>Net surplus</td><td class="text-end fw-semibold">₦{{ "{:,.2f}".format(sched.net_surplus) }}</td></tr>
-                            <tr><td class="ps-4">Statutory reserve</td><td class="text-end">₦{{ "{:,.2f}".format(sched.reserve) }}</td></tr>
-                            <tr><td class="ps-4">Honorarium</td><td class="text-end">₦{{ "{:,.2f}".format(sched.honorarium) }}</td></tr>
-                            <tr><td class="ps-4">Other</td><td class="text-end">₦{{ "{:,.2f}".format(sched.other) }}</td></tr>
-                            <tr class="table-primary"><td class="fw-bold">Dividend pool</td><td class="text-end fw-bold">₦{{ "{:,.2f}".format(sched.dividend_pool) }}</td></tr>
-                            <tr><td class="ps-4">— on savings</td><td class="text-end">₦{{ "{:,.2f}".format(sched.savings_pool) }}</td></tr>
-                            <tr><td class="ps-4">— patronage rebate</td><td class="text-end">₦{{ "{:,.2f}".format(sched.patronage_pool) }}</td></tr>
+                            <tr><td>Net surplus</td><td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.net_surplus) }}</td></tr>
+                            <tr><td class="ps-4">Statutory reserve</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.reserve) }}</td></tr>
+                            <tr><td class="ps-4">Honorarium</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.honorarium) }}</td></tr>
+                            <tr><td class="ps-4">Other</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.other) }}</td></tr>
+                            <tr class="table-primary"><td class="fw-bold">Dividend pool</td><td class="text-end fw-bold">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.dividend_pool) }}</td></tr>
+                            <tr><td class="ps-4">— on savings</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.savings_pool) }}</td></tr>
+                            <tr><td class="ps-4">— patronage rebate</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(sched.patronage_pool) }}</td></tr>
                         </table>
                     </div>
                 </div>
@@ -69,7 +69,7 @@
                     <input type="hidden" name="patronage_split" value="{{ patronage_split }}">
                     {% if can('accounting.admin') %}
                     <button type="submit" class="btn btn-success">
-                        <i class="fas fa-check-circle"></i> Declare &amp; credit members (₦{{ "{:,.2f}".format(sched.allocated) }})
+                        <i class="fas fa-check-circle"></i> Declare &amp; credit members ({{ cur_symbol() }}{{ "{:,.2f}".format(sched.allocated) }})
                     </button>
                     {% endif %}
                 </form>
@@ -78,7 +78,7 @@
                 <div class="card">
                     <div class="card-header d-flex justify-content-between">
                         <h6 class="mb-0">Member Dividend Schedule</h6>
-                        <span class="small text-muted">{{ sched.allocations|length }} members · ₦{{ "{:,.2f}".format(sched.allocated) }}</span>
+                        <span class="small text-muted">{{ sched.allocations|length }} members · {{ cur_symbol() }}{{ "{:,.2f}".format(sched.allocated) }}</span>
                     </div>
                     <div class="card-body p-0" style="max-height:520px; overflow:auto;">
                         <table class="table table-sm table-hover mb-0">
@@ -89,10 +89,10 @@
                                 {% for a in sched.allocations %}
                                 <tr>
                                     <td><span class="text-muted small">{{ a.member_number }}</span><br>{{ a.name }}</td>
-                                    <td class="text-end">₦{{ "{:,.0f}".format(a.savings_base) }}</td>
-                                    <td class="text-end">₦{{ "{:,.2f}".format(a.dividend_savings) }}</td>
-                                    <td class="text-end">₦{{ "{:,.2f}".format(a.dividend_patronage) }}</td>
-                                    <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(a.total) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.0f}".format(a.savings_base) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(a.dividend_savings) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(a.dividend_patronage) }}</td>
+                                    <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(a.total) }}</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>
@@ -115,9 +115,9 @@
                     {% for d in declarations %}
                     <tr>
                         <td>{{ d.period_from }} → {{ d.period_to }}</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(d.net_surplus) }}</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(d.dividend_pool) }}</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(d.reserve_amount) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.net_surplus) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.dividend_pool) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.reserve_amount) }}</td>
                         <td class="small text-muted">{{ d.declared_at|string|truncate(19, True, '') }}</td>
                         <td class="text-end"><a href="{{ url_for('accounting.dividend_detail', decl_id=d.id) }}" class="btn btn-sm btn-outline-primary">View</a></td>
                     </tr>

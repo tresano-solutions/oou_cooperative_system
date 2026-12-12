@@ -4,10 +4,10 @@
 <p>We're pleased to inform you that your loan application has been <strong>approved</strong>.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:15px;">
     <tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Loan Number</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;"><strong>{{ loan.loan_number }}</strong></td></tr>
-    <tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Loan Amount</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">₦{{ "{:,.2f}".format(loan.amount) }}</td></tr>
+    <tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Loan Amount</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td></tr>
     <tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Interest Rate</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">{{ loan.interest_rate }}% per annum</td></tr>
     <tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Tenure</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">{{ loan.tenure }} months</td></tr>
-    {% if loan.total_repayment %}<tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Total Repayment</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">₦{{ "{:,.2f}".format(loan.total_repayment) }}</td></tr>{% endif %}
+    {% if loan.total_repayment %}<tr><td style="padding:8px 10px;border-bottom:1px solid #eee;color:#666;">Total Repayment</td><td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td></tr>{% endif %}
     {% if loan.disbursement_date %}<tr><td style="padding:8px 10px;color:#666;">Disbursement Date</td><td style="padding:8px 10px;text-align:right;">{{ (loan.disbursement_date|string)[:10] }}</td></tr>{% endif %}
 </table>
 <p>The amount after deductions (insurance and application fee) will be disbursed to your registered bank account within 24 hours.</p>

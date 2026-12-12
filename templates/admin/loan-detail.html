@@ -42,11 +42,11 @@
                 <div class="card-header"><h6 class="mb-0">Application Details</h6></div>
                 <div class="card-body">
                     <table class="table mb-0">
-                        <tr><td>Amount</td><td class="text-end fw-semibold">₦{{ "{:,.2f}".format(loan.amount or 0) }}</td></tr>
+                        <tr><td>Amount</td><td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount or 0) }}</td></tr>
                         <tr><td>Purpose</td><td class="text-end">{{ loan.purpose }}</td></tr>
                         <tr><td>Tenure</td><td class="text-end">{{ loan.tenure }} months</td></tr>
                         <tr><td>Interest rate</td><td class="text-end">{{ loan.interest_rate }}%</td></tr>
-                        <tr><td>Total repayable</td><td class="text-end">₦{{ "{:,.2f}".format(loan.total_repayment or 0) }}</td></tr>
+                        <tr><td>Total repayable</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment or 0) }}</td></tr>
                         <tr><td>Applied</td><td class="text-end">{{ loan.date_applied|string|truncate(19, True, '') }}</td></tr>
                         {% if first_payment %}<tr><td>Repayment starts <span class="text-muted small">(payroll month)</span></td><td class="text-end fw-semibold">{{ first_payment.strftime('%B %Y') }}</td></tr>{% endif %}
                         {% if loan.status == 'withdrawn' %}
@@ -214,12 +214,12 @@
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="submission_token" value="{{ new_submission_token() }}">
                         <div class="col-md-3">
-                            <label class="form-label" for="repay_amount">Amount (&#8358;) *</label>
+                            <label class="form-label" for="repay_amount">Amount ({{ cur_symbol() }}) *</label>
                             <input type="number" step="0.01" min="0.01" class="form-control"
                                    id="repay_amount" name="amount" required
                                    max="{{ '%.2f'|format(loan.balance or 0) }}">
                             <small class="text-muted">Outstanding
-                                &#8358;{{ "{:,.2f}".format(loan.balance or 0) }}. Paying the full
+                                {{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance or 0) }}. Paying the full
                                 balance settles the loan.</small>
                         </div>
                         <div class="col-md-3">
@@ -289,15 +289,15 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-4">
                             <div class="small text-muted">Loan principal</div>
-                            <div class="fw-semibold">₦{{ "{:,.2f}".format(loan.amount or 0) }}</div>
+                            <div class="fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount or 0) }}</div>
                         </div>
                         <div class="col-md-4">
                             <div class="small text-muted">Total repayable</div>
-                            <div class="fw-semibold">₦{{ "{:,.2f}".format(loan.total_repayment or 0) }}</div>
+                            <div class="fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment or 0) }}</div>
                         </div>
                         <div class="col-md-4">
                             <div class="small text-muted">Current balance</div>
-                            <div class="fw-semibold">₦{{ "{:,.2f}".format(loan.balance or 0) }}</div>
+                            <div class="fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance or 0) }}</div>
                         </div>
                     </div>
                 </div>
@@ -320,8 +320,8 @@
                             <tr>
                                 <td>{{ loan.disbursement_date|string|truncate(10, True, '') if loan.disbursement_date else '-' }}</td>
                                 <td>{{ loan.loan_number }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(loan.total_repayment or loan.amount or 0) }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(loan.amount or 0) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment or loan.amount or 0) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount or 0) }}</td>
                                 <td class="text-end">-</td>
                                 <td>Disbursement</td>
                                 <td><span class="text-muted small">Loan opened</span></td>
@@ -335,9 +335,9 @@
                                     {{ r.repayment_number or r.reference or r.receipt_number or ('REP-' ~ r.id) }}
                                     {% if r.notes %}<div class="small text-muted">{{ r.notes }}</div>{% endif %}
                                 </td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(r.amount or 0) }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(r.principal_paid or 0) }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(r.interest_paid or 0) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.principal_paid or 0) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.interest_paid or 0) }}</td>
                                 <td>{{ (r.payment_method or '-')|replace('_', ' ')|title }}</td>
                                 <td>
                                     {% if r.journal_entry_id %}

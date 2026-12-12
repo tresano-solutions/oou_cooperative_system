@@ -86,8 +86,8 @@
         <span class="metric-icon me-3" style="background:rgba(16,185,129,.14);color:#059669;"><i class="fas fa-piggy-bank"></i></span>
         <div>
           <div class="metric-label">Total Savings</div>
-          <div class="metric-value">₦{{ "{:,.2f}".format(total_savings) }}</div>
-            <div class="text-muted small">Monthly: ₦{{ "{:,.0f}".format(member.monthly_savings) }}</div>
+          <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_savings) }}</div>
+            <div class="text-muted small">Monthly: {{ cur_symbol() }}{{ "{:,.0f}".format(member.monthly_savings) }}</div>
         </div>
       </div>
     </div>
@@ -98,8 +98,8 @@
         <span class="metric-icon me-3" style="background:rgba(245,158,11,.14);color:#d97706;"><i class="fas fa-hand-holding-usd"></i></span>
         <div>
           <div class="metric-label">Active Loans</div>
-          <div class="metric-value">₦{{ "{:,.2f}".format(total_loans) }}</div>
-            <div class="text-muted small">Max eligible: ₦{{ "{:,.2f}".format(member.total_savings * 2) }}</div>
+          <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_loans) }}</div>
+            <div class="text-muted small">Max eligible: {{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings * 2) }}</div>
         </div>
       </div>
     </div>
@@ -115,7 +115,7 @@
                         {% else %}
                         <i class="fas fa-times-circle"></i> Not Qualified
                         {% endif %}</div>
-            <div class="text-muted small">Need ₦50,000 savings minimum</div>
+            <div class="text-muted small">Need {{ cur_symbol() }}50,000 savings minimum</div>
         </div>
       </div>
     </div>
@@ -162,9 +162,9 @@
                     <tr>
                         <td>{{ saving.date[:10] }}</td>
                         <td>{{ saving.month }}</td>
-                        <td>₦{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
-                        <td>{% if saving.late_fee > 0 %}₦{{ "{:,.2f}".format(saving.late_fee) }}{% else %}-{% endif %}</td>
-                        <td><strong>₦{{ "{:,.2f}".format(saving.amount) }}</strong></td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
+                        <td>{% if saving.late_fee > 0 %}{{ cur_symbol() }}{{ "{:,.2f}".format(saving.late_fee) }}{% else %}-{% endif %}</td>
+                        <td><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}</strong></td>
                         <td>
                             {% if saving.late_fee > 0 %}
                             <span class="badge bg-warning">Late</span>
@@ -202,14 +202,14 @@
                     {% for loan in loans %}
                     <tr>
                         <td>{{ loan.date_applied[:10] }}</td>
-                        <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                         <td>{{ loan.purpose[:30] }}</td>
                         <td>{{ loan.tenure }} months</td>
                         <td>{{ loan.interest_rate }}%</td>
-                        <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                         <td>
                             {% if loan.status == 'active' %}
-                            <strong>₦{{ "{:,.2f}".format(loan.balance) }}</strong>
+                            <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</strong>
                             {% endif %}
                         </td>
                         <td>

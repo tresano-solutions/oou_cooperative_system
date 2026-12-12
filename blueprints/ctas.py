@@ -35,6 +35,7 @@ from ledger import (post_journal_required, JournalPostingError,
 from payments import get_gateway, generate_reference
 import permissions as perms
 import ctas_engine as ce
+from money import cur_symbol
 
 ctas = Blueprint('ctas', __name__)
 
@@ -558,7 +559,7 @@ def new_plan():
     audit(db, 'CTAS_PLAN_CREATE', 'ctas',
           f"Created plan {name} ({contribution:g} x {periods} {frequency}) target {target:g}")
     db.commit()
-    flash(f'Plan "{name}" created — target ₦{target:,.2f}.', 'success')
+    flash(f'Plan "{name}" created — target {cur_symbol()}{target:,.2f}.', 'success')
     return redirect(url_for('ctas.plans'))
 
 
@@ -696,27 +697,27 @@ def _advert_for_cycle(db, cycle):
     coop = (db.execute("SELECT value FROM settings WHERE key = 'coop_name'").fetchone() or {}).get('value', 'your cooperative')
     fee_bits = []
     if float(cycle['admin_fee_flat'] or 0):
-        fee_bits.append(f"₦{float(cycle['admin_fee_flat']):,.0f} administrative fee")
+        fee_bits.append(f"{cur_symbol()}{float(cycle['admin_fee_flat']):,.0f} administrative fee")
     fee_line = (' A one-off ' + ' / '.join(fee_bits) + ' applies.') if fee_bits else ''
     ballot = f"\nBallot date: {cycle['ballot_date']}" if cycle['ballot_date'] else ''
     closes = f"\nEnrolment closes: {cycle['end_date']}" if cycle['end_date'] else ''
 
-    subject = f"Get ₦{target:,.0f} — join {cycle['name']} (Target Advance)"
+    subject = f"Get {cur_symbol()}{target:,.0f} — join {cycle['name']} (Target Advance)"
     body = (
         'Dear {first_name},\n\n'
         f"Saving up for something big takes time — {coop} can help you get there sooner.\n\n"
-        f"*{cycle['name']}* is now open. Contribute *₦{contribution:,.0f} {every}* for "
-        f"*{periods} {word}s*, and receive your full *₦{target:,.0f}* in a single lump sum on "
+        f"*{cycle['name']}* is now open. Contribute *{cur_symbol()}{contribution:,.0f} {every}* for "
+        f"*{periods} {word}s*, and receive your full *{cur_symbol()}{target:,.0f}* in a single lump sum on "
         f"your allocated {word} — which could be long before you have finished contributing.\n\n"
         "Why members like it:\n"
-        f"• You get the full ₦{target:,.0f} at once — for school fees, rent, business stock, "
+        f"• You get the full {cur_symbol()}{target:,.0f} at once — for school fees, rent, business stock, "
         "equipment or a family project.\n"
         "• No interest. You contribute the same amount you receive.\n"
         f"• You do not need to find other contributors — {coop} runs and backs the scheme.\n"
         "• Your payout position is decided by a transparent, recorded ballot — everyone has a fair chance.\n"
         "• Contributions are automatic and every transaction is on your member record.\n\n"
-        f"How it works: contribute ₦{contribution:,.0f} {every} → the ballot assigns your payout "
-        f"{word} → you collect ₦{target:,.0f} → you keep contributing until the cycle ends."
+        f"How it works: contribute {cur_symbol()}{contribution:,.0f} {every} → the ballot assigns your payout "
+        f"{word} → you collect {cur_symbol()}{target:,.0f} → you keep contributing until the cycle ends."
         f"{fee_line}{ballot}{closes}\n\n"
         'Places are limited and allocated by ballot, so apply before enrolment closes.\n\n'
         'Apply in your member portal: {portal_link}\n\n'
@@ -830,14 +831,14 @@ def cycle_transition(cycle_id):
             _, liq = _liquidity(db, cycle)
             if liq['shortfall'] > 0 and not request.form.get('override_liquidity'):
                 raise ValueError(
-                    f"Projected shortfall of ₦{liq['shortfall']:,.2f}: contributions plus the "
-                    f"₦{liq['reserve']:,.2f} reserve and ₦{liq['support']:,.2f} approved support do not "
+                    f"Projected shortfall of {cur_symbol()}{liq['shortfall']:,.2f}: contributions plus the "
+                    f"{cur_symbol()}{liq['reserve']:,.2f} reserve and {cur_symbol()}{liq['support']:,.2f} approved support do not "
                     f"cover the scheduled payouts. Increase support, reduce payouts per period, "
                     f"or enrol more members — or tick 'proceed anyway' to accept the gap.")
             if liq['shortfall'] > 0:
                 audit(db, 'CTAS_LIQUIDITY_OVERRIDE', 'ctas',
                       f"Cycle {cycle['name']}: proceeded to ballot with a projected shortfall of "
-                      f"₦{liq['shortfall']:,.2f}")
+                      f"{cur_symbol()}{liq['shortfall']:,.2f}")
         db.execute('UPDATE ctas_cycles SET status = ?, updated_at = ? WHERE id = ?',
                    (to, datetime.now(), cycle_id))
         audit(db, 'CTAS_CYCLE_TRANSITION', 'ctas', f"Cycle {cycle['name']}: {cycle['status']} -> {to}")
@@ -1119,7 +1120,7 @@ def request_priority(sub_id):
     audit(db, 'CTAS_PRIORITY_REQUEST', 'ctas',
           f"Subscription #{sub_id} requested position {position} (fee {fee})")
     db.commit()
-    flash(f'Priority request submitted for position {position} (fee ₦{fee:,.2f}). '
+    flash(f'Priority request submitted for position {position} (fee {cur_symbol()}{fee:,.2f}). '
           f'The cooperative will review it before the ballot.', 'success')
     return redirect(url_for('ctas.my_ctas'))
 
@@ -1246,7 +1247,7 @@ def decide_priority(sub_id):
                    "priority_note = ? WHERE id = ?", (datetime.now(), note, sub_id))
         _notify_member(db, sub['member_id'], 'Target Advance — priority approved',
                        f"Your request for payout position {sub['requested_payout_month']} was approved. "
-                       f"A fee of ₦{float(sub['priority_fee'] or 0):,.2f} applies, deducted from your payout. "
+                       f"A fee of {cur_symbol()}{float(sub['priority_fee'] or 0):,.2f} applies, deducted from your payout. "
                        f"If more members want the same position, the ballot decides between you.")
         flash('Priority request granted.', 'success')
     elif action == 'decline':
@@ -1360,8 +1361,8 @@ def payout(sub_id):
         adding = round(max(0.0, target - float(sub['contributed_total'] or 0)), 2)
         if round(outstanding + adding, 2) > cap:
             flash(f'This payout would take advances outstanding to '
-                  f'₦{outstanding + adding:,.2f}, above the cooperative’s limit of '
-                  f'₦{cap:,.2f}. Collect contributions, or raise the limit in settings, '
+                  f'{cur_symbol()}{outstanding + adding:,.2f}, above the cooperative’s limit of '
+                  f'{cur_symbol()}{cap:,.2f}. Collect contributions, or raise the limit in settings, '
                   f'before paying out.', 'danger')
             return redirect(url_for('ctas.cycle_detail', cycle_id=sub['cycle_id'], tab='payouts'))
     prio_fee = float(sub['priority_fee'] or 0) if sub['is_priority'] else 0.0
@@ -1392,12 +1393,12 @@ def payout(sub_id):
                    "payout_date = ?, advance_balance = ? WHERE id = ?",
                    (datetime.now(), datetime.now().date(), advance_portion, sub_id))
         _notify_member(db, sub['member_id'], 'Target Advance — paid out',
-                       f"Your target of ₦{target - fee:,.2f} has been disbursed. Keep contributing "
-                       f"₦{float(sub['monthly_deduction'] or 0):,.2f} each period until the cycle completes.")
+                       f"Your target of {cur_symbol()}{target - fee:,.2f} has been disbursed. Keep contributing "
+                       f"{cur_symbol()}{float(sub['monthly_deduction'] or 0):,.2f} each period until the cycle completes.")
         audit(db, 'CTAS_PAYOUT', 'ctas',
-              f"Paid out ₦{target:,.2f} to {member['first_name']} {member['last_name']} (sub #{sub_id})")
+              f"Paid out {cur_symbol()}{target:,.2f} to {member['first_name']} {member['last_name']} (sub #{sub_id})")
         db.commit()
-        flash(f'Paid out ₦{target - fee:,.2f} (net of ₦{fee:,.2f} admin fee). Recovery has started.', 'success')
+        flash(f'Paid out {cur_symbol()}{target - fee:,.2f} (net of {cur_symbol()}{fee:,.2f} admin fee). Recovery has started.', 'success')
     except Exception as e:
         db.rollback()
         flash(f'Could not post the payout: {e}', 'danger')
@@ -1517,9 +1518,9 @@ def payroll_import(cycle_id):
                 db.execute("UPDATE ctas_subscriptions SET arrears_amount = COALESCE(arrears_amount, 0) + ? "
                            "WHERE id = ?", (expected, sub['id']))
                 _raise_exception(db, sub['id'], 'missed_deduction', month, expected,
-                                 f'Missed contribution (period {month}): ₦{expected:,.2f} not received.')
+                                 f'Missed contribution (period {month}): {cur_symbol()}{expected:,.2f} not received.')
                 _notify_member(db, sub['member_id'], 'Target Advance — missed contribution',
-                               f'Your period {month} contribution of ₦{expected:,.2f} was not received. '
+                               f'Your period {month} contribution of {cur_symbol()}{expected:,.2f} was not received. '
                                f'Please pay to avoid arrears.')
                 missed += 1
                 continue
@@ -1536,9 +1537,9 @@ def payroll_import(cycle_id):
                        (batch_id, sub['id'], expected, actual, 'partial' if shortfall > 0 else 'deducted'))
             if shortfall > 0:
                 _raise_exception(db, sub['id'], 'missed_deduction', month, shortfall,
-                                 f'Partial contribution (period {month}): short by ₦{shortfall:,.2f}.')
+                                 f'Partial contribution (period {month}): short by {cur_symbol()}{shortfall:,.2f}.')
                 _notify_member(db, sub['member_id'], 'Target Advance — partial contribution',
-                               f'Only ₦{actual:,.2f} of your ₦{expected:,.2f} period {month} contribution '
+                               f'Only {cur_symbol()}{actual:,.2f} of your {cur_symbol()}{expected:,.2f} period {month} contribution '
                                f'was received.')
             posted += 1
 
@@ -1661,7 +1662,7 @@ def request_guarantor(sub_id):
 
     capacity = ce.guarantor_capacity(db, guarantor_id)
     if amount > capacity:
-        flash(f"{guarantor['first_name']} can back at most ₦{capacity:,.2f} right now — that is "
+        flash(f"{guarantor['first_name']} can back at most {cur_symbol()}{capacity:,.2f} right now — that is "
               f"their savings and share capital less what they already guarantee or owe.", 'danger')
         return redirect(url_for('ctas.my_ctas'))
 
@@ -1669,9 +1670,9 @@ def request_guarantor(sub_id):
                "VALUES (?, ?, ?, 'pending')", (sub_id, guarantor_id, amount))
     _notify_member(db, guarantor_id, 'Target Advance — guarantee request',
                    f"{member['first_name']} {member['last_name']} has asked you to guarantee "
-                   f"₦{amount:,.2f} of their target advance. Review it under Guarantor Requests.")
+                   f"{cur_symbol()}{amount:,.2f} of their target advance. Review it under Guarantor Requests.")
     audit(db, 'CTAS_GUARANTOR_REQUEST', 'ctas',
-          f"Sub #{sub_id}: asked member {guarantor_id} to guarantee ₦{amount:,.2f}")
+          f"Sub #{sub_id}: asked member {guarantor_id} to guarantee {cur_symbol()}{amount:,.2f}")
     db.commit()
     flash(f"Request sent to {guarantor['first_name']} {guarantor['last_name']}. "
           f"It only counts once they accept.", 'success')
@@ -1727,14 +1728,14 @@ def respond_ctas_guarantee(gid, action):
             return redirect(url_for('ctas.my_guarantees'))
         capacity = ce.guarantor_capacity(db, member['id'], exclude_guarantee_id=gid)
         if float(g['amount'] or 0) > capacity:
-            flash(f'You can back at most ₦{capacity:,.2f} right now, so this guarantee of '
-                  f'₦{float(g["amount"] or 0):,.2f} cannot be accepted.', 'danger')
+            flash(f'You can back at most {cur_symbol()}{capacity:,.2f} right now, so this guarantee of '
+                  f'{cur_symbol()}{float(g["amount"] or 0):,.2f} cannot be accepted.', 'danger')
             return redirect(url_for('ctas.my_guarantees'))
         db.execute("UPDATE ctas_guarantors SET status = 'accepted', responded_at = ?, "
                    "signature_name = ? WHERE id = ?", (datetime.now(), signature, gid))
         _notify_member(db, sub['member_id'], 'Target Advance — guarantee accepted',
                        f"{member['first_name']} {member['last_name']} has accepted your guarantee "
-                       f"request for ₦{float(g['amount'] or 0):,.2f}.")
+                       f"request for {cur_symbol()}{float(g['amount'] or 0):,.2f}.")
         msg = 'Guarantee accepted. It now counts towards their security cover.'
     else:
         db.execute("UPDATE ctas_guarantors SET status = 'declined', responded_at = ?, "
@@ -1855,7 +1856,7 @@ def _read_token(stored):
 
 def _consent_text(cycle, amount):
     word = ce.period_word(cycle)
-    return (f"I authorise {cycle['name']} contributions of ₦{amount:,.2f} to be charged to this card "
+    return (f"I authorise {cycle['name']} contributions of {cur_symbol()}{amount:,.2f} to be charged to this card "
             f"every {word} on the due date until my subscription completes or I cancel. "
             f"I may cancel at any time from my member portal.")
 
@@ -2118,7 +2119,7 @@ def ctas_charge_due():
                 db.execute("UPDATE ctas_mandates SET last_charged_at = ?, fail_count = 0, last_error = NULL "
                            "WHERE id = ?", (datetime.now(), r['mandate_id']))
                 _notify_member(db, r['member_id'], 'Target Advance — contribution paid',
-                               f"₦{amount:,.2f} for period {r['period_number']} was charged to your saved card.")
+                               f"{cur_symbol()}{amount:,.2f} for period {r['period_number']} was charged to your saved card.")
                 db.commit()
             except JournalPostingError as exc:
                 # Money taken that the books would not accept. Undo this member's
@@ -2150,13 +2151,13 @@ def ctas_charge_due():
             _raise_exception(db, sub['id'], 'missed_deduction', r['period_number'], amount,
                              f"Automatic payment suspended after {attempts} failed attempts: {reason}")
             _notify_member(db, r['member_id'], 'Target Advance — automatic payment stopped',
-                           f"We could not charge ₦{amount:,.2f} for period {r['period_number']} after "
+                           f"We could not charge {cur_symbol()}{amount:,.2f} for period {r['period_number']} after "
                            f"{attempts} attempts, so automatic payment has been paused. Please pay this "
                            f"contribution and set up your card again.")
             suspended += 1
         else:
             _notify_member(db, r['member_id'], 'Target Advance — payment failed',
-                           f"We could not charge ₦{amount:,.2f} for period {r['period_number']} "
+                           f"We could not charge {cur_symbol()}{amount:,.2f} for period {r['period_number']} "
                            f"({reason}). We will try again in {retry_days} day(s).")
         failed += 1
 
@@ -2312,11 +2313,11 @@ def exit_settle(sub_id):
                        "WHERE id = ?",
                        (g['called'], current_user.id, datetime.now(), committee_ref, g['id']))
             _notify_member(db, g['member_id'], 'Target Advance — your guarantee was called',
-                           f"₦{g['called']:,.2f} was recovered from your savings under the guarantee "
+                           f"{cur_symbol()}{g['called']:,.2f} was recovered from your savings under the guarantee "
                            f"you gave for {sub['member_name']}'s target advance. "
                            f"Authorised by the committee ({committee_ref}).")
             audit(db, 'CTAS_GUARANTOR_CALLED', 'ctas',
-                  f"Sub #{sub_id}: called ₦{g['called']:,.2f} on guarantor {g['name']} "
+                  f"Sub #{sub_id}: called {cur_symbol()}{g['called']:,.2f} on guarantor {g['name']} "
                   f"(member {g['member_id']}) under committee authority {committee_ref}")
         # Any guarantee not called is discharged when the subscription closes.
         db.execute("UPDATE ctas_guarantors SET status = 'released' "
@@ -2327,20 +2328,20 @@ def exit_settle(sub_id):
         db.execute("INSERT INTO ctas_exceptions (subscription_id, case_type, status, amount, description, "
                    "resolution_note, resolved_at, resolved_by) "
                    "VALUES (?, 'exit_recovery', 'resolved', ?, ?, ?, ?, ?)",
-                   (sub_id, outstanding, f"Member exit; outstanding ₦{outstanding:,.2f}. {reason}",
-                    f"savings ₦{wf['from_savings']:,.2f}, shares ₦{wf['from_shares']:,.2f}, "
-                    f"other ₦{wf['from_other']:,.2f}, guarantors ₦{wf['from_guarantors']:,.2f}, "
-                    f"write-off ₦{wf['write_off']:,.2f}",
+                   (sub_id, outstanding, f"Member exit; outstanding {cur_symbol()}{outstanding:,.2f}. {reason}",
+                    f"savings {cur_symbol()}{wf['from_savings']:,.2f}, shares {cur_symbol()}{wf['from_shares']:,.2f}, "
+                    f"other {cur_symbol()}{wf['from_other']:,.2f}, guarantors {cur_symbol()}{wf['from_guarantors']:,.2f}, "
+                    f"write-off {cur_symbol()}{wf['write_off']:,.2f}",
                     datetime.now(), current_user.id))
         audit(db, 'CTAS_EXIT', 'ctas',
               f"Exit settle sub #{sub_id}: outstanding {outstanding}, write-off {wf['write_off']}")
         _notify_member(db, sub['member_id'], 'Target Advance — settled on exit',
-                       f"Your target advance was settled. Outstanding ₦{outstanding:,.2f} recovered from your "
-                       f"balances" + (f", ₦{wf['write_off']:,.2f} written off." if wf['write_off'] else "."))
+                       f"Your target advance was settled. Outstanding {cur_symbol()}{outstanding:,.2f} recovered from your "
+                       f"balances" + (f", {cur_symbol()}{wf['write_off']:,.2f} written off." if wf['write_off'] else "."))
         db.commit()
-        flash(f"Exit settled — savings ₦{wf['from_savings']:,.2f}, shares ₦{wf['from_shares']:,.2f}"
-              + (f", other ₦{wf['from_other']:,.2f}" if wf['from_other'] else "")
-              + (f", written off ₦{wf['write_off']:,.2f}" if wf['write_off'] else "") + ".", 'success')
+        flash(f"Exit settled — savings {cur_symbol()}{wf['from_savings']:,.2f}, shares {cur_symbol()}{wf['from_shares']:,.2f}"
+              + (f", other {cur_symbol()}{wf['from_other']:,.2f}" if wf['from_other'] else "")
+              + (f", written off {cur_symbol()}{wf['write_off']:,.2f}" if wf['write_off'] else "") + ".", 'success')
     except Exception as e:
         db.rollback()
         flash(f'Could not settle the exit: {e}', 'danger')

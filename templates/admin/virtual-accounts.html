@@ -86,14 +86,14 @@
         <div class="col-md-3">
             <div class="card h-100"><div class="card-body">
                 <div class="text-muted small">Waiting to be applied</div>
-                <div class="h4 mb-0">&#8358;{{ "{:,.2f}".format(pending_total) }}</div>
+                <div class="h4 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(pending_total) }}</div>
                 <small class="text-muted">{{ waiting|length }} transfer(s)</small>
             </div></div>
         </div>
         <div class="col-md-3">
             <div class="card h-100"><div class="card-body">
                 <div class="text-muted small">Holding account (2010)</div>
-                <div class="h4 mb-0">&#8358;{{ "{:,.2f}".format(holding_balance) }}</div>
+                <div class="h4 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(holding_balance) }}</div>
                 {% if (holding_balance - pending_total)|abs > 0.01 %}
                 <small class="text-danger"><i class="fas fa-triangle-exclamation"></i> Does not agree with the queue</small>
                 {% else %}
@@ -130,7 +130,7 @@
                     {% for r in unmatched %}
                     <tr>
                         <td class="small text-nowrap">{{ r.received_at | fmtdt }}</td>
-                        <td class="fw-semibold">&#8358;{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                        <td class="fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(r.amount or 0) }}</td>
                         <td class="small font-monospace">{{ r.account_number or '—' }}</td>
                         <td class="small">{{ r.sender_name or '—' }}<br>
                             <span class="text-muted">{{ r.sender_bank or '' }}</span></td>
@@ -164,8 +164,8 @@
                         <td class="small text-nowrap">{{ r.received_at | fmtdt }}</td>
                         <td class="small">{{ r.first_name }} {{ r.last_name }}
                             <span class="text-muted">({{ r.member_number }})</span></td>
-                        <td>&#8358;{{ "{:,.2f}".format(r.amount or 0) }}</td>
-                        <td class="fw-semibold">&#8358;{{ "{:,.2f}".format((r.amount or 0) - (r.allocated_amount or 0)) }}</td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                        <td class="fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format((r.amount or 0) - (r.allocated_amount or 0)) }}</td>
                         <td class="text-end">
                             <form method="post" action="{{ url_for('virtual_accounts.apply_receipt', receipt_id=r.id) }}"
                                   class="d-inline">
@@ -248,8 +248,8 @@
                         <td class="small">{% if r.member_number %}{{ r.first_name }} {{ r.last_name }}
                             <span class="text-muted">({{ r.member_number }})</span>
                             {% else %}<span class="text-danger">unidentified</span>{% endif %}</td>
-                        <td>&#8358;{{ "{:,.2f}".format(r.amount or 0) }}</td>
-                        <td class="small">&#8358;{{ "{:,.2f}".format(r.allocated_amount or 0) }}</td>
+                        <td>{{ cur_symbol() }}{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                        <td class="small">{{ cur_symbol() }}{{ "{:,.2f}".format(r.allocated_amount or 0) }}</td>
                         <td class="small text-muted">{{ r.sender_name or '—' }}</td>
                         <td>
                             {% if r.status == 'allocated' %}<span class="badge bg-success">applied</span>

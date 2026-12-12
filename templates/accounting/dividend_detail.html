@@ -20,11 +20,11 @@
                 <div class="card-header bg-success text-white"><h6 class="mb-0">Appropriation</h6></div>
                 <div class="card-body">
                     <table class="table mb-0">
-                        <tr><td>Net surplus</td><td class="text-end fw-semibold">₦{{ "{:,.2f}".format(decl.net_surplus) }}</td></tr>
-                        <tr><td>Statutory reserve</td><td class="text-end">₦{{ "{:,.2f}".format(decl.reserve_amount) }}</td></tr>
-                        <tr><td>Honorarium</td><td class="text-end">₦{{ "{:,.2f}".format(decl.honorarium_amount) }}</td></tr>
-                        <tr><td>Other</td><td class="text-end">₦{{ "{:,.2f}".format(decl.other_amount) }}</td></tr>
-                        <tr class="table-primary"><td class="fw-bold">Dividend pool</td><td class="text-end fw-bold">₦{{ "{:,.2f}".format(decl.dividend_pool) }}</td></tr>
+                        <tr><td>Net surplus</td><td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(decl.net_surplus) }}</td></tr>
+                        <tr><td>Statutory reserve</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(decl.reserve_amount) }}</td></tr>
+                        <tr><td>Honorarium</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(decl.honorarium_amount) }}</td></tr>
+                        <tr><td>Other</td><td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(decl.other_amount) }}</td></tr>
+                        <tr class="table-primary"><td class="fw-bold">Dividend pool</td><td class="text-end fw-bold">{{ cur_symbol() }}{{ "{:,.2f}".format(decl.dividend_pool) }}</td></tr>
                         <tr><td>Patronage split</td><td class="text-end">{{ "{:.0f}".format(decl.patronage_split) }}%</td></tr>
                     </table>
                     {% if decl.journal_entry_id %}
@@ -48,10 +48,10 @@
                             {% for a in allocs %}
                             <tr>
                                 <td><span class="text-muted small">{{ a.member_number }}</span> {{ a.first_name }} {{ a.last_name }}</td>
-                                <td class="text-end">₦{{ "{:,.0f}".format(a.savings_base) }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(a.dividend_savings) }}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(a.dividend_patronage) }}</td>
-                                <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(a.total) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.0f}".format(a.savings_base) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(a.dividend_savings) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(a.dividend_patronage) }}</td>
+                                <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(a.total) }}</td>
                             </tr>
                             {% endfor %}
                         </tbody>

@@ -79,11 +79,11 @@
 
     {% if data.balanced %}
     <div class="alert alert-success py-2"><i class="fas fa-check-circle"></i>
-        This entry is balanced — debits equal credits (₦{{ '{:,.2f}'.format(data.total_debit) }}).</div>
+        This entry is balanced — debits equal credits ({{ cur_symbol() }}{{ '{:,.2f}'.format(data.total_debit) }}).</div>
     {% else %}
     <div class="alert alert-danger py-2"><i class="fas fa-exclamation-triangle"></i>
-        <strong>Out of balance.</strong> Debits ₦{{ '{:,.2f}'.format(data.total_debit) }}
-        vs credits ₦{{ '{:,.2f}'.format(data.total_credit) }}. This should never happen — please investigate.</div>
+        <strong>Out of balance.</strong> Debits {{ cur_symbol() }}{{ '{:,.2f}'.format(data.total_debit) }}
+        vs credits {{ cur_symbol() }}{{ '{:,.2f}'.format(data.total_credit) }}. This should never happen — please investigate.</div>
     {% endif %}
 
     <div class="alert alert-light border py-2">
@@ -151,16 +151,16 @@
                                 </td>
                                 <td><span class="badge bg-light text-dark text-uppercase">{{ l.account_type or '—' }}</span></td>
                                 <td class="small text-muted">{{ l.memo or '' }}</td>
-                                <td class="text-end text-success">{% if l.debit %}₦{{ '{:,.2f}'.format(l.debit) }}{% endif %}</td>
-                                <td class="text-end text-danger">{% if l.credit %}₦{{ '{:,.2f}'.format(l.credit) }}{% endif %}</td>
+                                <td class="text-end text-success">{% if l.debit %}{{ cur_symbol() }}{{ '{:,.2f}'.format(l.debit) }}{% endif %}</td>
+                                <td class="text-end text-danger">{% if l.credit %}{{ cur_symbol() }}{{ '{:,.2f}'.format(l.credit) }}{% endif %}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                         <tfoot class="table-light fw-bold">
                             <tr>
                                 <td colspan="3" class="text-end">Totals</td>
-                                <td class="text-end">₦{{ '{:,.2f}'.format(data.total_debit) }}</td>
-                                <td class="text-end">₦{{ '{:,.2f}'.format(data.total_credit) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(data.total_debit) }}</td>
+                                <td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(data.total_credit) }}</td>
                             </tr>
                         </tfoot>
                     </table>

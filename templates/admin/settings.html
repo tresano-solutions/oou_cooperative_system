@@ -186,10 +186,16 @@
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold">Currency</label>
-                                    <select class="form-select" name="currency">
-                                        <option value="NGN" {% if settings.currency|default('NGN') == 'NGN' %}selected{% endif %}>Nigerian Naira (₦)</option>
-                                        <option value="USD" {% if settings.currency|default('') == 'USD' %}selected{% endif %}>US Dollar ($)</option>
+                                    <select class="form-select" name="currency" {% if currency_locked %}disabled{% endif %}>
+                                        {% for code, info in (currencies or {}).items() %}
+                                        <option value="{{ code }}" {% if code == cur_code() %}selected{% endif %}>{{ info[0] }} ({{ info[1]|trim }})</option>
+                                        {% endfor %}
                                     </select>
+                                    {% if currency_locked %}
+                                    <small class="text-muted">Fixed: money has already been recorded in {{ cur_code() }}, so it can no longer be changed.</small>
+                                    {% else %}
+                                    <small class="text-muted">All amounts are kept in this one currency. Choose it before recording any money; it cannot be changed afterwards. Online card payments and member account numbers work only in Naira.</small>
+                                    {% endif %}
                                 </div>
                                 <div class="mb-3">
                                     <label class="form-label fw-semibold">Date Format</label>
@@ -330,10 +336,10 @@
                                 <h5 class="mb-3">Savings Rules (Bye-laws Section 8)</h5>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label">Minimum Monthly Savings (₦)</label>
+                                    <label class="form-label">Minimum Monthly Savings ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="min_savings" 
                                            value="{{ settings.min_savings|default(5000) }}" min="1000" step="500">
-                                    <small class="text-muted">Bye-laws 8.2.2: Minimum ₦5,000</small>
+                                    <small class="text-muted">Bye-laws 8.2.2: Minimum {{ cur_symbol() }}5,000</small>
                                 </div>
                                 
                                 <div class="mb-3">
@@ -417,10 +423,10 @@
                                 </div>
                                 
                                 <div class="mb-3">
-                                    <label class="form-label">Minimum Savings for Loan (₦)</label>
+                                    <label class="form-label">Minimum Savings for Loan ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="min_savings_for_loan" 
                                            value="{{ settings.min_savings_for_loan|default(50000) }}" min="0" step="1000">
-                                    <small class="text-muted">Bye-laws 9.4.1: Minimum ₦50,000</small>
+                                    <small class="text-muted">Bye-laws 9.4.1: Minimum {{ cur_symbol() }}50,000</small>
                                 </div>
                                 
                                 <div class="mb-3">
@@ -822,13 +828,13 @@
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Entrance Fee (₦)</label>
+                                    <label class="form-label fw-semibold">Entrance Fee ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="entrance_fee"
                                            value="{{ settings.entrance_fee|default(2000) }}" min="0" step="500">
                                     <small class="text-muted">Bye-laws 8.9: One-time joining fee</small>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Re-entry Fee (₦)</label>
+                                    <label class="form-label fw-semibold">Re-entry Fee ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="reentry_fee"
                                            value="{{ settings.reentry_fee|default(5000) }}" min="0" step="500">
                                     <small class="text-muted">Bye-laws 8.9: For rejoining members</small>
@@ -836,13 +842,13 @@
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Loan Application Fee (₦)</label>
+                                    <label class="form-label fw-semibold">Loan Application Fee ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="loan_application_fee"
                                            value="{{ settings.loan_application_fee|default(1000) }}" min="0">
                                     <small class="text-muted">Charged when a loan application is submitted</small>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label fw-semibold">Statement Request Fee (₦)</label>
+                                    <label class="form-label fw-semibold">Statement Request Fee ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="statement_fee"
                                            value="{{ settings.statement_fee|default(500) }}" min="0">
                                     <small class="text-muted">Fee for printed or certified account statements</small>

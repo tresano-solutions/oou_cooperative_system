@@ -7,6 +7,7 @@ from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3 as sql
 from database import get_db
+from money import cur_symbol
 
 class User(UserMixin):
     """User model for authentication"""
@@ -150,7 +151,7 @@ class Member:
     def can_apply_for_loan(self):
         """Check if member qualifies for loan (Bye-laws 9.4.1)"""
         if self.total_savings < 50000:
-            return False, f"Minimum savings of ₦50,000 required. Current: ₦{self.total_savings:,.2f}"
+            return False, f"Minimum savings of {cur_symbol()}50,000 required. Current: {cur_symbol()}{self.total_savings:,.2f}"
         if self.membership_duration_months < 6:
             return False, f"Minimum 6 months membership required. Current: {int(self.membership_duration_months)} months"
         return True, "Qualified"

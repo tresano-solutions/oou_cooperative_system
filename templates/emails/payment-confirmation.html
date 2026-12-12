@@ -7,15 +7,15 @@
     <table style="width:100%;border-collapse:collapse;font-size:15px;">
         <tr><td style="padding:6px 4px;color:#666;">Receipt Number</td><td style="padding:6px 4px;text-align:right;"><strong>{{ transaction.receipt_number }}</strong></td></tr>
         <tr><td style="padding:6px 4px;color:#666;">Date</td><td style="padding:6px 4px;text-align:right;">{{ (transaction.date|string)[:10] }}</td></tr>
-        <tr><td style="padding:6px 4px;color:#666;">Amount</td><td style="padding:6px 4px;text-align:right;">₦{{ "{:,.2f}".format(transaction.amount) }}</td></tr>
+        <tr><td style="padding:6px 4px;color:#666;">Amount</td><td style="padding:6px 4px;text-align:right;">{{ cur_symbol() }}{{ "{:,.2f}".format(transaction.amount) }}</td></tr>
         <tr><td style="padding:6px 4px;color:#666;">Payment Method</td><td style="padding:6px 4px;text-align:right;">{{ (transaction.payment_method or '')|title }}</td></tr>
         <tr><td style="padding:6px 4px;color:#666;">Month/Year</td><td style="padding:6px 4px;text-align:right;">{{ transaction.month }}</td></tr>
         {% if transaction.late_fee and transaction.late_fee > 0 %}
-        <tr><td style="padding:6px 4px;color:#666;">Late Fee</td><td style="padding:6px 4px;text-align:right;">₦{{ "{:,.2f}".format(transaction.late_fee) }}</td></tr>
+        <tr><td style="padding:6px 4px;color:#666;">Late Fee</td><td style="padding:6px 4px;text-align:right;">{{ cur_symbol() }}{{ "{:,.2f}".format(transaction.late_fee) }}</td></tr>
         {% endif %}
     </table>
 </div>
-{% if member.total_savings is defined %}<p>Your updated total savings: <strong>₦{{ "{:,.2f}".format(member.total_savings) }}</strong></p>{% endif %}
+{% if member.total_savings is defined %}<p>Your updated total savings: <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings) }}</strong></p>{% endif %}
 {% if transaction_url %}
 <p style="text-align:center;">
     <a href="{{ transaction_url }}" style="display:inline-block;background:#1e4d8c;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:6px;font-weight:bold;">View receipt online</a>

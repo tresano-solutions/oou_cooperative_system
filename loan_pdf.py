@@ -18,15 +18,16 @@ from datetime import datetime
 
 from utils import compute_loan_schedule, METHOD_LABELS, member_savings_balance
 import loan_workflow as lw
+from money import cur_code
 
 
 # ── Formatting helpers ────────────────────────────────────────────────────────
 
 def money(value) -> str:
     try:
-        return f"NGN {float(value or 0):,.2f}"
+        return f"{cur_code()} {float(value or 0):,.2f}"
     except (TypeError, ValueError):
-        return 'NGN 0.00'
+        return f'{cur_code()} 0.00'
 
 
 def _text(value, dash='—') -> str:

@@ -45,7 +45,7 @@
                         </div>
 
                         <div class="mb-3">
-                            <label class="form-label" for="amount">Loan Amount (₦)</label>
+                            <label class="form-label" for="amount">Loan Amount ({{ cur_symbol() }})</label>
                             <input type="number" class="form-control" id="amount"
                                    value="{{ request.args.amount or 100000 }}" min="1000" step="1000">
                             <small class="text-muted">You can borrow up to <span id="maxLoanText">—</span>.</small>
@@ -87,7 +87,7 @@
                     <ul class="list-unstyled">
                         <li><i class="fas fa-check text-success"></i> Maximum loan:
                             {{ "%g"|format(policy.multiplier) }}× your savings</li>
-                        <li><i class="fas fa-check text-success"></i> Minimum savings required: ₦50,000</li>
+                        <li><i class="fas fa-check text-success"></i> Minimum savings required: {{ cur_symbol() }}50,000</li>
                         <li><i class="fas fa-check text-success"></i> Membership: at least 6 months</li>
                         <li><i class="fas fa-check text-success"></i> Interest rate: max 11% per annum</li>
                         <li><i class="fas fa-check text-success"></i> Insurance: 1% deducted upfront</li>
@@ -107,19 +107,19 @@
                         <div class="col-md-4">
                             <div class="p-3 border rounded">
                                 <h6>Principal</h6>
-                                <h3 id="principal">₦0</h3>
+                                <h3 id="principal">{{ cur_symbol() }}0</h3>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-3 border rounded">
                                 <h6>Total Interest</h6>
-                                <h3 id="totalInterest">₦0</h3>
+                                <h3 id="totalInterest">{{ cur_symbol() }}0</h3>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-3 border rounded bg-light">
                                 <h6>Total Repayment</h6>
-                                <h3 id="totalRepayment" class="text-primary">₦0</h3>
+                                <h3 id="totalRepayment" class="text-primary">{{ cur_symbol() }}0</h3>
                             </div>
                         </div>
                     </div>
@@ -128,7 +128,7 @@
                         <div class="col-md-6">
                             <div class="p-3 border rounded">
                                 <h6>Monthly Payment</h6>
-                                <h3 id="monthlyPayment">₦0</h3>
+                                <h3 id="monthlyPayment">{{ cur_symbol() }}0</h3>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -147,19 +147,19 @@
                             <table class="table table-sm">
                                 <tr>
                                     <td>Loan Amount:</td>
-                                    <td class="text-end" id="feeAmount">₦0</td>
+                                    <td class="text-end" id="feeAmount">{{ cur_symbol() }}0</td>
                                 </tr>
                                 <tr>
                                     <td>Insurance Premium:</td>
-                                    <td class="text-end" id="insurance">₦0</td>
+                                    <td class="text-end" id="insurance">{{ cur_symbol() }}0</td>
                                 </tr>
                                 <tr>
                                     <td>Application Fee:</td>
-                                    <td class="text-end" id="appFee">₦0</td>
+                                    <td class="text-end" id="appFee">{{ cur_symbol() }}0</td>
                                 </tr>
                                 <tr class="table-warning">
                                     <th>Amount Received:</th>
-                                    <th class="text-end" id="received">₦0</th>
+                                    <th class="text-end" id="received">{{ cur_symbol() }}0</th>
                                 </tr>
                             </table>
                         </div>
@@ -212,7 +212,7 @@ function limitsFor(type) {
 }
 
 function naira(value) {
-    return '₦' + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2,
+    return '{{ cur_symbol() }}' + Number(value).toLocaleString(undefined, { minimumFractionDigits: 2,
                                                            maximumFractionDigits: 2 });
 }
 

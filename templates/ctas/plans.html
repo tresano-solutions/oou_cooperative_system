@@ -19,9 +19,9 @@
             <div class="col-md-4"><label class="form-label">Name *</label>
                 <input class="form-control" name="name" required placeholder="CTAS 600"></div>
             <div class="col-md-8"><label class="form-label">Description</label>
-                <input class="form-control" name="description" placeholder="₦50,000 monthly for 12 months to receive ₦600,000"></div>
+                <input class="form-control" name="description" placeholder="{{ cur_symbol() }}50,000 monthly for 12 months to receive {{ cur_symbol() }}600,000"></div>
 
-            <div class="col-md-3"><label class="form-label">Contribution / period (₦)</label>
+            <div class="col-md-3"><label class="form-label">Contribution / period ({{ cur_symbol() }})</label>
                 <input class="form-control" type="number" step="0.01" name="contribution_amount" id="pc" value="50000"></div>
             <div class="col-md-3"><label class="form-label">Frequency</label>
                 <select class="form-select" name="frequency">
@@ -43,7 +43,7 @@
                 <select class="form-select" name="affordability_method">
                     <option value="savings" selected>Savings</option><option value="salary">Salary</option><option value="manual">Manual</option>
                 </select></div>
-            <div class="col-md-3"><label class="form-label">Admin fee (flat ₦)</label>
+            <div class="col-md-3"><label class="form-label">Admin fee (flat {{ cur_symbol() }})</label>
                 <input class="form-control" type="number" step="0.01" name="admin_fee_flat" value="0"></div>
             <div class="col-md-3"><label class="form-label">Grace days after due date</label>
                 <input class="form-control" type="number" min="0" name="grace_days" value="7"></div>
@@ -66,10 +66,10 @@
             {% for p in plans %}
             <tr>
                 <td><strong>{{ p.name }}</strong>{% if p.description %}<div class="small text-muted">{{ p.description }}</div>{% endif %}</td>
-                <td>₦{{ "{:,.2f}".format(p.contribution_amount or 0) }}</td>
+                <td>{{ cur_symbol() }}{{ "{:,.2f}".format(p.contribution_amount or 0) }}</td>
                 <td>{{ p.frequency|title }}</td>
                 <td class="text-end">{{ p.periods }}</td>
-                <td class="text-end">₦{{ "{:,.2f}".format(p.target_amount or 0) }}</td>
+                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(p.target_amount or 0) }}</td>
                 <td class="text-end">{{ p.cycle_count }}</td>
                 <td><span class="badge bg-{{ 'success' if p.status=='active' else 'secondary' }}">{{ p.status|title }}</span></td>
             </tr>

@@ -20,17 +20,17 @@
                     other recoveries → guarantors → write-off. Guarantors come last because it is
                     another member's money; everything belonging to this member is used first.</p>
                 <table class="table mb-0">
-                    <tr><td>Outstanding advance</td><td class="text-end fw-bold">₦{{ "{:,.2f}".format(outstanding) }}</td></tr>
-                    <tr><td>From savings <span class="text-muted small">(available ₦{{ "{:,.0f}".format(savings) }})</span></td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(wf.from_savings) }}</td></tr>
-                    <tr><td>From share capital <span class="text-muted small">(available ₦{{ "{:,.0f}".format(shares) }})</span></td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(wf.from_shares) }}</td></tr>
+                    <tr><td>Outstanding advance</td><td class="text-end fw-bold">{{ cur_symbol() }}{{ "{:,.2f}".format(outstanding) }}</td></tr>
+                    <tr><td>From savings <span class="text-muted small">(available {{ cur_symbol() }}{{ "{:,.0f}".format(savings) }})</span></td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(wf.from_savings) }}</td></tr>
+                    <tr><td>From share capital <span class="text-muted small">(available {{ cur_symbol() }}{{ "{:,.0f}".format(shares) }})</span></td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(wf.from_shares) }}</td></tr>
                     <tr><td>From other recoveries <span class="text-muted small">(you enter)</span></td>
-                        <td class="text-end" id="otherCell">₦0.00</td></tr>
+                        <td class="text-end" id="otherCell">{{ cur_symbol() }}0.00</td></tr>
                     <tr><td>From guarantors <span class="text-muted small">(you choose, below)</span></td>
-                        <td class="text-end" id="guarantorCell">₦0.00</td></tr>
+                        <td class="text-end" id="guarantorCell">{{ cur_symbol() }}0.00</td></tr>
                     <tr class="table-warning"><td>Write-off (committee approval)</td>
-                        <td class="text-end" id="writeoffCell">₦{{ "{:,.2f}".format(wf.write_off) }}</td></tr>
+                        <td class="text-end" id="writeoffCell">{{ cur_symbol() }}{{ "{:,.2f}".format(wf.write_off) }}</td></tr>
                 </table>
             </div></div>
         </div>
@@ -39,12 +39,12 @@
                 <form method="post" action="{{ url_for('ctas.exit_settle', sub_id=sub.id) }}"
                       onsubmit="return confirm('Settle this exit and post to the ledger? Member savings and share capital will be reduced, any guarantor amounts you entered will be taken from those guarantors, and any remainder written off.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <div class="mb-3"><label class="form-label">Other recoveries received (₦)</label>
+                    <div class="mb-3"><label class="form-label">Other recoveries received ({{ cur_symbol() }})</label>
                         <input class="form-control" type="number" step="0.01" min="0" name="other_recovery" id="other" value="0">
                         <div class="form-text">Dividends, terminal benefits or a cash top-up applied to the balance.</div></div>
                     {% if guarantors %}
                     <div class="mb-3 p-3 border rounded bg-light">
-                        <label class="form-label mb-1">Call on guarantors (₦)</label>
+                        <label class="form-label mb-1">Call on guarantors ({{ cur_symbol() }})</label>
                         {% if may_call %}
                         <div class="form-text mb-2">Nothing is taken automatically. Enter what to
                             recover from each — capped at what they pledged and what they actually hold.
@@ -54,7 +54,7 @@
                         <div class="input-group input-group-sm mb-2">
                             <span class="input-group-text flex-grow-1 justify-content-between">
                                 <span>{{ g.name }}</span>
-                                <span class="text-muted">max ₦{{ "{:,.0f}".format(g.available) }}</span>
+                                <span class="text-muted">max {{ cur_symbol() }}{{ "{:,.0f}".format(g.available) }}</span>
                             </span>
                             <input class="form-control" style="max-width:9rem" type="number" step="0.01"
                                    min="0" max="{{ g.available }}" name="guarantor_{{ g.id }}" value="0">
@@ -90,7 +90,7 @@
     // Guarantors sit between "other recoveries" and the write-off, so they have
     // to be in this sum or the projected write-off overstates what is lost.
     var gInputs=[].slice.call(document.querySelectorAll('[name^="guarantor_"]'));
-    function fmt(n){ return '₦'+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
+    function fmt(n){ return '{{ cur_symbol() }}'+n.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}); }
     function calc(){
         var o=Math.max(0, parseFloat(other.value)||0);
         var afterSS = out - sav - shr;                 // remaining after savings+shares

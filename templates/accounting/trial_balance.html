@@ -51,16 +51,16 @@
                             <td><a href="{{ url_for('accounting.account_ledger_view', code=r.code) }}"
                                    title="Open the full ledger for this account">{{ r.name }}</a></td>
                             <td><span class="badge bg-light text-dark text-capitalize">{{ r.type }}</span></td>
-                            <td class="text-end">{% if r.debit %}₦{{ "{:,.2f}".format(r.debit) }}{% endif %}</td>
-                            <td class="text-end">{% if r.credit %}₦{{ "{:,.2f}".format(r.credit) }}{% endif %}</td>
+                            <td class="text-end">{% if r.debit %}{{ cur_symbol() }}{{ "{:,.2f}".format(r.debit) }}{% endif %}</td>
+                            <td class="text-end">{% if r.credit %}{{ cur_symbol() }}{{ "{:,.2f}".format(r.credit) }}{% endif %}</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                     <tfoot class="table-light fw-bold border-top">
                         <tr>
                             <td colspan="3">Totals</td>
-                            <td class="text-end">₦{{ "{:,.2f}".format(tb.total_debit) }}</td>
-                            <td class="text-end">₦{{ "{:,.2f}".format(tb.total_credit) }}</td>
+                            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(tb.total_debit) }}</td>
+                            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(tb.total_credit) }}</td>
                         </tr>
                     </tfoot>
                 </table>

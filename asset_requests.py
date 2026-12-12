@@ -8,6 +8,7 @@ from utils import finite_float
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_schemes import finance_terms
 from database import last_insert_id
+from money import cur_symbol
 
 MAX_QUANTITY = 20
 MIN_BUDGET = 1000                    # per item, naira
@@ -66,7 +67,7 @@ def read_income(form):
 def check_item(product, quantity, expected):
     if quantity < 1 or quantity > MAX_QUANTITY or expected < MIN_BUDGET:
         raise AssetRequestError(
-            f'Check the quantity (1 to {MAX_QUANTITY}) and expected spend (at least ₦{MIN_BUDGET:,}) '
+            f'Check the quantity (1 to {MAX_QUANTITY}) and expected spend (at least {cur_symbol()}{MIN_BUDGET:,}) '
             f'for {product["name"]}.', 'invalid_items')
 
 
@@ -117,7 +118,7 @@ def create_request(db, *, campaign, member, selected, repayment_method, signatur
     db.execute('''INSERT INTO asset_order_events (order_id,stage,action,actor_id,actor_name,comment)
         VALUES (?,'quote','sourcing_requested',?,?,?)''',
                (order_id, user_id, username,
-                f'Member budget ₦{subtotal:,.2f}. Requested: {"; ".join(summary)}. {reason}'))
+                f'Member budget {cur_symbol()}{subtotal:,.2f}. Requested: {"; ".join(summary)}. {reason}'))
     order = db.execute('''SELECT o.*,c.name campaign_name,m.first_name,m.last_name,m.email
         FROM asset_orders o JOIN asset_campaigns c ON c.id=o.campaign_id
         JOIN members m ON m.id=o.member_id WHERE o.id=?''', (order_id,)).fetchone()

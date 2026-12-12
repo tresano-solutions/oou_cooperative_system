@@ -94,8 +94,12 @@ function buildStamp() {
   return `Version ${version} · update ${Updates.updateId.slice(0, 8)}`;
 }
 
+// The cooperative's currency, as reported by its server with the dashboard.
+// Older servers send none, and they are all Naira.
+let currencyCode = 'NGN';
+
 function money(value?: number) {
-  return `NGN ${(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${currencyCode} ${(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function FatalScreen({ title = 'App could not start', message, details, onRetry,
@@ -1317,7 +1321,7 @@ function AssetsScreen({ token, memberName }: { token: string; memberName: string
               <View style={styles.assetProductInfo}><Text style={styles.rowTitle}>{product.name}</Text><Text style={styles.rowSub}>{product.brand || 'Suitable brand'} · {product.size_spec || 'Size to be confirmed'}</Text></View>
               <Ionicons name={choice ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={choice ? YELLOW : MUTED} />
             </Pressable>
-            {choice ? <View style={styles.assetPreferenceFields}><View style={styles.assetBudgetRow}><TextInput keyboardType="number-pad" value={choice.quantity} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], quantity: value } }))} style={[styles.inputLight, styles.assetQty]} placeholder="Qty" /><TextInput keyboardType="number-pad" value={choice.preferred_spend} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], preferred_spend: value } }))} style={[styles.inputLight, styles.assetBudget]} placeholder="Preferred spend (NGN)" /></View><Text style={styles.rowTitle}>Describe what you need</Text><Text style={styles.quickHelper}>Optional details help the sourcing team quote the right appliance.</Text><TextInput value={choice.requested_brand} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_brand: value } }))} style={styles.inputLight} placeholder="Preferred brand, e.g. Samsung" maxLength={100} /><TextInput value={choice.requested_model} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_model: value } }))} style={styles.inputLight} placeholder="Model name or number" maxLength={100} /><TextInput value={choice.requested_size_spec} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_size_spec: value } }))} style={styles.inputLight} placeholder="Size / capacity, e.g. 55 inch" maxLength={160} /><TextInput value={choice.requested_notes} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_notes: value } }))} style={[styles.inputLight, { minHeight: 84, textAlignVertical: 'top' }]} placeholder="Colour, features, installation needs or alternatives" maxLength={500} multiline /></View> : null}
+            {choice ? <View style={styles.assetPreferenceFields}><View style={styles.assetBudgetRow}><TextInput keyboardType="number-pad" value={choice.quantity} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], quantity: value } }))} style={[styles.inputLight, styles.assetQty]} placeholder="Qty" /><TextInput keyboardType="number-pad" value={choice.preferred_spend} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], preferred_spend: value } }))} style={[styles.inputLight, styles.assetBudget]} placeholder={`Preferred spend (${currencyCode})`} /></View><Text style={styles.rowTitle}>Describe what you need</Text><Text style={styles.quickHelper}>Optional details help the sourcing team quote the right appliance.</Text><TextInput value={choice.requested_brand} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_brand: value } }))} style={styles.inputLight} placeholder="Preferred brand, e.g. Samsung" maxLength={100} /><TextInput value={choice.requested_model} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_model: value } }))} style={styles.inputLight} placeholder="Model name or number" maxLength={100} /><TextInput value={choice.requested_size_spec} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_size_spec: value } }))} style={styles.inputLight} placeholder="Size / capacity, e.g. 55 inch" maxLength={160} /><TextInput value={choice.requested_notes} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_notes: value } }))} style={[styles.inputLight, { minHeight: 84, textAlignVertical: 'top' }]} placeholder="Colour, features, installation needs or alternatives" maxLength={500} multiline /></View> : null}
           </View>;
         })}
         <TextInput value={signature} onChangeText={setSignature} style={styles.inputLight} placeholder="Your full name" />
@@ -1378,6 +1382,7 @@ function AppContent() {
   async function reload(currentToken = token) {
     if (!currentToken) return;
     const data = await getDashboard(currentToken);
+    currencyCode = data.currency || 'NGN';
     setDashboard(data);
   }
 

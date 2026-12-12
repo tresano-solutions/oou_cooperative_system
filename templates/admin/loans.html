@@ -67,8 +67,8 @@
                     <span class="metric-icon me-3" style="background:rgba(37,99,235,.12);color:#2563eb;"><i class="fas fa-hand-holding-usd"></i></span>
                     <div>
                         <div class="metric-label">Total Outstanding</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(total_outstanding) }}</div>
-                        <div class="text-muted small">{{ active_count }} active · ₦{{ "{:,.0f}".format(active_loans) }} disbursed</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_outstanding) }}</div>
+                        <div class="text-muted small">{{ active_count }} active · {{ cur_symbol() }}{{ "{:,.0f}".format(active_loans) }} disbursed</div>
                     </div>
                 </div>
             </div>
@@ -101,7 +101,7 @@
                     <span class="metric-icon me-3" style="background:rgba(6,182,212,.14);color:#0891b2;"><i class="fas fa-percent"></i></span>
                     <div>
                         <div class="metric-label">Booked Interest</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(booked_interest) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(booked_interest) }}</div>
                     </div>
                 </div>
             </div>
@@ -190,14 +190,14 @@
                                             {{ loan.member_name }}
                                         </a>
                                     </td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose[:30] }}...</td>
                                     <td>{{ loan.tenure }} months</td>
                                     <td>{{ loan.interest_rate }}%</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                                     <td>
                                         {% if loan.status == 'active' %}
-                                        <strong>₦{{ "{:,.2f}".format(loan.balance) }}</strong>
+                                        <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</strong>
                                         {% else %}
                                         -
                                         {% endif %}
@@ -255,12 +255,12 @@
                                 <tr>
                                     <td>{{ loan.id }}</td>
                                     <td><a href="{{ url_for('members.member_details', member_id=loan.member_id) }}">{{ loan.member_name }}</a></td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose[:30] }}...</td>
                                     <td>{{ loan.tenure }} months</td>
                                     <td>{{ loan.interest_rate }}%</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
-                                    <td><strong>₦{{ "{:,.2f}".format(loan.balance) }}</strong></td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</strong></td>
                                     <td>{{ loan.date_applied[:10] }}</td>
                                     <td>
                                         <div class="btn-group btn-group-sm">
@@ -297,11 +297,11 @@
                                 <tr>
                                     <td>{{ loan.id }}</td>
                                     <td><a href="{{ url_for('members.member_details', member_id=loan.member_id) }}">{{ loan.member_name }}</a></td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose[:30] }}...</td>
                                     <td>{{ loan.tenure }} months</td>
                                     <td>{{ loan.interest_rate }}%</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                                     <td>{{ loan.date_applied[:10] }}</td>
                                     <td>
                                         {% if can('loans.view') %}
@@ -335,11 +335,11 @@
                                 <tr>
                                     <td>{{ loan.id }}</td>
                                     <td><a href="{{ url_for('members.member_details', member_id=loan.member_id) }}">{{ loan.member_name }}</a></td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose[:30] }}...</td>
                                     <td>{{ loan.tenure }} months</td>
                                     <td>{{ loan.interest_rate }}%</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                                     <td>{{ loan.date_applied[:10] }}</td>
                                     <td><span class="badge bg-info">Completed</span></td>
                                 </tr>
@@ -396,7 +396,7 @@
                         <div class="col-6 col-md">
                             <div class="border rounded p-2 text-center">
                                 <div class="metric-label">Total Arrears</div>
-                                <div class="fw-bold text-danger">₦{{ "{:,.2f}".format(ageing.total_arrears) }}</div>
+                                <div class="fw-bold text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(ageing.total_arrears) }}</div>
                             </div>
                         </div>
                         {% set bucket_color = {'1-30':'#d97706','31-60':'#ea580c','61-90':'#dc2626','90+':'#991b1b'} %}
@@ -406,7 +406,7 @@
                                 <div class="metric-label">{{ b }} days</div>
                                 <div class="fw-bold" style="color:{{ bucket_color[b] }}">
                                     {{ ageing.buckets[b].count }}
-                                    <span class="text-muted small">(₦{{ "{:,.0f}".format(ageing.buckets[b].amount) }})</span>
+                                    <span class="text-muted small">({{ cur_symbol() }}{{ "{:,.0f}".format(ageing.buckets[b].amount) }})</span>
                                 </div>
                             </div>
                         </div>
@@ -429,12 +429,12 @@
                                 <tr>
                                     <td><a href="{{ url_for('members.member_details', member_id=loan.member_id) }}">{{ loan.member_name }}</a></td>
                                     <td class="small text-muted">{{ loan.loan_number or loan.id }}</td>
-                                    <td class="text-end">₦{{ "{:,.2f}".format(loan.monthly_payment) }}</td>
-                                    <td class="text-end fw-bold text-danger">₦{{ "{:,.2f}".format(loan.arrears) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.monthly_payment) }}</td>
+                                    <td class="text-end fw-bold text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.arrears) }}</td>
                                     <td class="text-center">{{ loan.instalments_behind }}</td>
                                     <td class="text-center">{{ loan.days_overdue }}</td>
                                     <td><span class="badge {{ bucket_badge.get(loan.bucket, 'bg-secondary') }}">{{ loan.bucket }} days</span></td>
-                                    <td class="text-end">₦{{ "{:,.2f}".format(loan.balance) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</td>
                                     <td>
                                         <a href="{{ url_for('loans.loan_detail', loan_id=loan.id) }}" class="btn btn-outline-secondary btn-sm" title="View">
                                             <i class="fas fa-eye"></i></a>
@@ -471,11 +471,11 @@
                     <input type="hidden" name="submission_token" value="{{ new_submission_token() }}">
                     <div class="mb-3">
                         <label class="form-label">Remaining Balance</label>
-                        <h4 id="remainingBalance">₦0.00</h4>
+                        <h4 id="remainingBalance">{{ cur_symbol() }}0.00</h4>
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label">Payment Amount (₦)</label>
+                        <label class="form-label">Payment Amount ({{ cur_symbol() }})</label>
                         <input type="number" class="form-control" name="amount" 
                                min="0" step="100" required>
                     </div>
@@ -521,7 +521,7 @@
 {% block extra_js %}
 <script>
 function showRepaymentModal(loanId, balance) {
-    document.getElementById('remainingBalance').textContent = '₦' + balance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    document.getElementById('remainingBalance').textContent = '{{ cur_symbol() }}' + balance.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
     document.getElementById('repaymentForm').action = '/loans/repay/' + loanId;
     var modal = new bootstrap.Modal(document.getElementById('repaymentModal'));
     modal.show();

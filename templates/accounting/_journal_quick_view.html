@@ -53,13 +53,13 @@
     <div class="col-md-6">
       <div class="journal-qv-field">
         <span>Debits</span>
-        <strong>NGN {{ '{:,.2f}'.format(data.total_debit) }}</strong>
+        <strong>{{ cur_code() }} {{ '{:,.2f}'.format(data.total_debit) }}</strong>
       </div>
     </div>
     <div class="col-md-6">
       <div class="journal-qv-field">
         <span>Credits</span>
-        <strong>NGN {{ '{:,.2f}'.format(data.total_credit) }}</strong>
+        <strong>{{ cur_code() }} {{ '{:,.2f}'.format(data.total_credit) }}</strong>
       </div>
     </div>
   </div>
@@ -98,10 +98,10 @@
           </td>
           <td class="small text-muted">{{ l.memo or '-' }}</td>
           <td class="text-end text-success fw-semibold">
-            {% if l.debit %}NGN {{ '{:,.2f}'.format(l.debit) }}{% else %}-{% endif %}
+            {% if l.debit %}{{ cur_code() }} {{ '{:,.2f}'.format(l.debit) }}{% else %}-{% endif %}
           </td>
           <td class="text-end text-danger fw-semibold">
-            {% if l.credit %}NGN {{ '{:,.2f}'.format(l.credit) }}{% else %}-{% endif %}
+            {% if l.credit %}{{ cur_code() }} {{ '{:,.2f}'.format(l.credit) }}{% else %}-{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -109,8 +109,8 @@
       <tfoot>
         <tr>
           <th colspan="2" class="text-end">Totals</th>
-          <th class="text-end">NGN {{ '{:,.2f}'.format(data.total_debit) }}</th>
-          <th class="text-end">NGN {{ '{:,.2f}'.format(data.total_credit) }}</th>
+          <th class="text-end">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_debit) }}</th>
+          <th class="text-end">{{ cur_code() }} {{ '{:,.2f}'.format(data.total_credit) }}</th>
         </tr>
       </tfoot>
     </table>

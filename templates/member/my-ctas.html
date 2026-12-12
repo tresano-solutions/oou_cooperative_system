@@ -27,12 +27,12 @@
                         {{ c.name }} ({{ c.duration_months }} months, {{ c.affordability_method }} basis)</option>
                     {% endfor %}
                 </select></div>
-            <div class="col-md-4"><label class="form-label">Target amount (₦)</label>
+            <div class="col-md-4"><label class="form-label">Target amount ({{ cur_symbol() }})</label>
                 <input class="form-control" type="number" step="0.01" name="target_amount" required></div>
             <div class="col-md-2"><label class="form-label">Tenure (months)</label>
                 <input class="form-control" type="number" min="2" max="12" name="tenure_months" required></div>
             <div class="col-12"><div class="small text-muted">
-                Your savings balance is ₦{{ "{:,.2f}".format(member.total_savings or 0) }}. On a savings-basis cycle you can target up to a multiple of your savings.</div></div>
+                Your savings balance is {{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings or 0) }}. On a savings-basis cycle you can target up to a multiple of your savings.</div></div>
             <div class="col-md-6"><label class="form-label">Signature (type your full name) *</label>
                 <input class="form-control" name="signature_name" placeholder="{{ member.first_name }} {{ member.last_name }}" required></div>
             <div class="col-12">
@@ -77,8 +77,8 @@
                     <td>{{ r.cycle_name }}</td>
                     <td class="text-end">{{ r.period_number }}</td>
                     <td>{{ r.due_date or '—' }}</td>
-                    <td class="text-end">₦{{ "{:,.2f}".format(r.expected_amount or 0) }}</td>
-                    <td class="text-end">₦{{ "{:,.2f}".format(r.paid_amount or 0) }}</td>
+                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.expected_amount or 0) }}</td>
+                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.paid_amount or 0) }}</td>
                     <td><span class="badge bg-{{ {'paid':'success','due':'info','grace':'warning text-dark','late':'danger','partial':'warning text-dark'}.get(r.status,'secondary') }}">{{ r.status|title }}</span></td>
                 </tr>
                 {% endfor %}
@@ -99,8 +99,8 @@
             <tr>
                 <td>{{ s.cycle_name }}
                     {% if s.rejected_reason %}<div class="small text-muted">Rejected: {{ s.rejected_reason }}</div>{% endif %}</td>
-                <td class="text-end">₦{{ "{:,.2f}".format(s.target_amount or 0) }}</td>
-                <td class="text-end">₦{{ "{:,.2f}".format(s.monthly_deduction or 0) }}</td>
+                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(s.target_amount or 0) }}</td>
+                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(s.monthly_deduction or 0) }}</td>
                 <td><span class="badge bg-{{ {'enrolled':'primary','scheduled':'info','active_recovery':'success','completed':'success','rejected':'dark','submitted':'secondary'}.get(s.status,'secondary') }}">{{ s.status|replace('_',' ')|title }}</span>
                     {% if s.status in ['scheduled','active_recovery','enrolled'] %}
                         {% if mandates.get(s.id) %}
@@ -130,7 +130,7 @@
                         <div class="progress" style="height:18px;">
                             <div class="progress-bar bg-success" style="width:{{ pct }}%">{{ pct }}%</div>
                         </div>
-                        <div class="small text-muted">₦{{ "{:,.0f}".format(s.total_recovered or 0) }} of ₦{{ "{:,.0f}".format(s.target_amount or 0) }}</div>
+                        <div class="small text-muted">{{ cur_symbol() }}{{ "{:,.0f}".format(s.total_recovered or 0) }} of {{ cur_symbol() }}{{ "{:,.0f}".format(s.target_amount or 0) }}</div>
                     {% else %}<span class="text-muted small">—</span>{% endif %}
                 </td>
             </tr>
@@ -148,7 +148,7 @@
                         <div class="col-md-4"><label class="form-label small">Position wanted</label>
                             <select class="form-select form-select-sm" name="position" required>
                                 {% for pos, fee in priority_offers[s.id]|dictsort %}
-                                <option value="{{ pos }}">Position {{ pos }} — fee ₦{{ "{:,.0f}".format(fee) }}</option>
+                                <option value="{{ pos }}">Position {{ pos }} — fee {{ cur_symbol() }}{{ "{:,.0f}".format(fee) }}</option>
                                 {% endfor %}
                             </select></div>
                         <div class="col-md-6"><div class="form-check">
@@ -170,8 +170,8 @@
                     {% if need %}
                     — this cycle asks for {{ '{:.0%}'.format(need.ratio) }} of what you would still owe
                     to be backed by value the cooperative can reach. Your cover is
-                    <strong>₦{{ "{:,.0f}".format(need.security.total) }}</strong>
-                    {% if need.security.guarantors %}(including ₦{{ "{:,.0f}".format(need.security.guarantors) }}
+                    <strong>{{ cur_symbol() }}{{ "{:,.0f}".format(need.security.total) }}</strong>
+                    {% if need.security.guarantors %}(including {{ cur_symbol() }}{{ "{:,.0f}".format(need.security.guarantors) }}
                     from guarantors){% endif %},
                     {% if need.floor > need.earliest %}
                     which places you no earlier than <strong>{{ need.period_word }} {{ need.floor }}</strong>.
@@ -187,7 +187,7 @@
                     {% for g in guarantors[s.id] %}
                     <li class="d-flex justify-content-between align-items-center border-bottom py-1">
                         <span>{{ g.name }} <span class="text-muted">({{ g.member_number }})</span>
-                            — ₦{{ "{:,.0f}".format(g.amount or 0) }}</span>
+                            — {{ cur_symbol() }}{{ "{:,.0f}".format(g.amount or 0) }}</span>
                         <span>
                             {% if g.status == 'pending' %}<span class="badge bg-warning text-dark">Awaiting reply</span>
                             {% elif g.status == 'accepted' %}<span class="badge bg-success">Accepted</span>
@@ -218,7 +218,7 @@
                             <option value="{{ c.id }}">{{ c.first_name }} {{ c.last_name }} ({{ c.member_number }})</option>
                             {% endfor %}
                         </select></div>
-                    <div class="col-md-4"><label class="form-label small mb-1">Amount they back (₦)</label>
+                    <div class="col-md-4"><label class="form-label small mb-1">Amount they back ({{ cur_symbol() }})</label>
                         <input class="form-control form-control-sm" type="number" step="0.01" min="1"
                                name="amount" required></div>
                     <div class="col-md-3"><button class="btn btn-sm btn-outline-primary w-100">Send request</button></div>

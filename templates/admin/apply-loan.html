@@ -35,7 +35,7 @@
                             </select>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label fw-bold">Loan Amount (₦) *</label>
+                            <label class="form-label fw-bold">Loan Amount ({{ cur_symbol() }}) *</label>
                             <input type="number" class="form-control" name="amount" id="amount" step="1000" min="1000" required>
                             <small id="maxLoanHint" class="text-muted"></small>
                         </div>
@@ -95,19 +95,19 @@
                         <div class="row text-center">
                             <div class="col-6 col-md-3 mb-2">
                                 <div class="text-muted small">Principal</div>
-                                <div class="h5 mb-0" id="calcPrincipal">₦—</div>
+                                <div class="h5 mb-0" id="calcPrincipal">{{ cur_symbol() }}—</div>
                             </div>
                             <div class="col-6 col-md-3 mb-2">
                                 <div class="text-muted small">Total Interest</div>
-                                <div class="h5 mb-0 text-danger" id="calcInterest">₦—</div>
+                                <div class="h5 mb-0 text-danger" id="calcInterest">{{ cur_symbol() }}—</div>
                             </div>
                             <div class="col-6 col-md-3 mb-2">
                                 <div class="text-muted small">Total Repayment</div>
-                                <div class="h5 mb-0 text-primary" id="calcTotal">₦—</div>
+                                <div class="h5 mb-0 text-primary" id="calcTotal">{{ cur_symbol() }}—</div>
                             </div>
                             <div class="col-6 col-md-3 mb-2">
                                 <div class="text-muted small">Monthly Payment</div>
-                                <div class="h5 mb-0 text-success fw-bold" id="calcMonthly">₦—</div>
+                                <div class="h5 mb-0 text-success fw-bold" id="calcMonthly">{{ cur_symbol() }}—</div>
                             </div>
                         </div>
                         <div class="mt-2 text-muted small">
@@ -141,7 +141,7 @@ const interestMethods = {{ interest_methods|tojson }};
 const methodLabels    = {{ method_labels|tojson }};
 
 function fmt(n) {
-    return '₦' + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    return '{{ cur_symbol() }}' + n.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 
 function computeMonthlyPayment(P, ratePct, n, method) {
@@ -198,7 +198,7 @@ function calculateLoan() {
         document.getElementById('calcMonthly').textContent   = fmt(mp);
     } else {
         ['calcPrincipal','calcInterest','calcTotal','calcMonthly'].forEach(id => {
-            document.getElementById(id).textContent = '₦—';
+            document.getElementById(id).textContent = '{{ cur_symbol() }}—';
         });
     }
 }
@@ -221,7 +221,7 @@ document.getElementById('memberSelect').addEventListener('change', function() {
                 if (data.total_savings !== undefined) {
                     const maxLoan = data.total_savings * 2;
                     document.getElementById('maxLoanHint').innerHTML =
-                        `Max eligible: <strong>₦${maxLoan.toLocaleString()}</strong> (2× savings of ₦${data.total_savings.toLocaleString()})`;
+                        `Max eligible: <strong>{{ cur_symbol() }}${maxLoan.toLocaleString()}</strong> (2× savings of {{ cur_symbol() }}${data.total_savings.toLocaleString()})`;
                     document.getElementById('amount').max = maxLoan;
                 } else {
                     document.getElementById('maxLoanHint').innerHTML = 'Member data unavailable';

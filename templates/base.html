@@ -36,6 +36,7 @@
       @media(max-width:576px){.member-campaign-banner{aspect-ratio:4/3;min-height:285px}.member-campaign-banner img{object-position:center}.member-campaign-banner::after{background:linear-gradient(180deg,rgba(3,20,48,.18) 0%,rgba(3,20,48,.88) 62%,rgba(3,20,48,.96) 100%)}.member-campaign-banner__message{left:1rem;right:1rem;top:auto;bottom:6.7rem;width:auto;transform:none}.member-campaign-banner__message strong{font-size:1.45rem}.member-campaign-banner__message span{font-size:.9rem}.member-campaign-banner__cta{left:1rem;right:1rem;bottom:2.9rem;text-align:center;padding:.6rem}.member-campaign-banner__ticker{padding:.42rem 0}.member-campaign-banner__track{font-size:.82rem;animation-duration:18s}}
     </style>
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="currency-symbol" content="{{ cur_symbol() }}">
     {% block extra_css %}{% endblock %}
 </head>
 <body>

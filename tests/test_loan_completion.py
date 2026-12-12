@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from flask import Flask
+import money
 
 from loan_completion import dispatch_completions, queue_completion
 
@@ -32,6 +33,7 @@ class CompletionEmailTests(unittest.TestCase):
             INSERT INTO repayments VALUES (1,1,NULL,25000,'2026-11-04','REP001');
         ''')
         app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / 'templates'))
+        money.init_app(app)
         self.context = app.app_context()
         self.context.push()
         self.addCleanup(self.context.pop)

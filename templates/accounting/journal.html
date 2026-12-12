@@ -59,8 +59,8 @@
                     <tr>
                         <td class="text-muted" style="width:90px">{{ l.account_code }}</td>
                         <td>{{ l.account_name or '' }}{% if l.memo %}<span class="text-muted small"> — {{ l.memo }}</span>{% endif %}</td>
-                        <td class="text-end" style="width:140px">{% if l.debit %}₦{{ "{:,.2f}".format(l.debit) }}{% endif %}</td>
-                        <td class="text-end" style="width:140px">{% if l.credit %}₦{{ "{:,.2f}".format(l.credit) }}{% endif %}</td>
+                        <td class="text-end" style="width:140px">{% if l.debit %}{{ cur_symbol() }}{{ "{:,.2f}".format(l.debit) }}{% endif %}</td>
+                        <td class="text-end" style="width:140px">{% if l.credit %}{{ cur_symbol() }}{{ "{:,.2f}".format(l.credit) }}{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>

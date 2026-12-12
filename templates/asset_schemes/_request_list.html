@@ -32,7 +32,7 @@
           <td><strong>{{ o.order_number }}</strong><div class="small text-muted">{{ o.submitted_at|fmtdt('%d %b %Y') if o.submitted_at else '' }}</div></td>
           <td>{{ o.first_name }} {{ o.last_name }}</td>
           <td>{{ o.campaign_name }}</td>
-          <td>Budget ₦{{ '{:,.2f}'.format(o.expected_spend or 0) }}{% if o.quote_status in ['quoted','accepted'] %}<div class="small text-success">Quote ₦{{ '{:,.2f}'.format(o.selling_subtotal) }}</div>{% endif %}</td>
+          <td>Budget {{ cur_symbol() }}{{ '{:,.2f}'.format(o.expected_spend or 0) }}{% if o.quote_status in ['quoted','accepted'] %}<div class="small text-success">Quote {{ cur_symbol() }}{{ '{:,.2f}'.format(o.selling_subtotal) }}</div>{% endif %}</td>
           <td><span class="badge bg-{{ o.badge }}">{{ o.label }}</span>
             {% if o.fulfilment_route == 'cash' %}<div class="small text-muted">Money to member{% if o.status == 'received' and not o.purchase_receipt_at %} · no receipt yet{% endif %}</div>{% endif %}</td>
           <td class="text-end"><a class="btn btn-sm btn-primary" href="{{ url_for('asset_schemes.order_detail', order_id=o.id) }}">Open</a></td>

@@ -5,14 +5,14 @@
   <div class="fw-bold mb-2">{{ lines[0] if advised else 'No recommendation yet. Record the figures you checked below.' }}</div>
   {% if figures.passes is not none %}
   <table class="table table-sm mb-2"><tbody>
-    <tr><td>{{ 'Monthly net pay' if figures.type == 'salary' else 'Made last month' }}</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.base) }}</td></tr>
-    {% if figures.type == 'salary' %}<tr><td>Take-home last month</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.take_home) }}</td></tr>{% endif %}
-    <tr><td>Other repayments still to come out</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.subtracted) }}</td></tr>
-    <tr><td>This repayment</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.new_monthly) }}</td></tr>
-    <tr class="fw-bold"><td>Left after</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.left) }}</td></tr>
-    <tr><td>Minimum (half)</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.minimum) }}</td></tr>
-    <tr><td>Largest repayment that fits</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.max_repayment) }}</td></tr>
-    <tr><td>Dearest price that fits</td><td class="text-end">₦{{ '{:,.0f}'.format(figures.max_price) }}</td></tr>
+    <tr><td>{{ 'Monthly net pay' if figures.type == 'salary' else 'Made last month' }}</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.base) }}</td></tr>
+    {% if figures.type == 'salary' %}<tr><td>Take-home last month</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.take_home) }}</td></tr>{% endif %}
+    <tr><td>Other repayments still to come out</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.subtracted) }}</td></tr>
+    <tr><td>This repayment</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.new_monthly) }}</td></tr>
+    <tr class="fw-bold"><td>Left after</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.left) }}</td></tr>
+    <tr><td>Minimum (half)</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.minimum) }}</td></tr>
+    <tr><td>Largest repayment that fits</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.2f}'.format(figures.max_repayment) }}</td></tr>
+    <tr><td>Dearest price that fits</td><td class="text-end">{{ cur_symbol() }}{{ '{:,.0f}'.format(figures.max_price) }}</td></tr>
   </tbody></table>
   {% endif %}
   <div class="mb-2">{{ 'Confirmed by an officer: ' ~ order.income_check_note if figures.verified else "These are the member's own figures, not yet confirmed." }}</div>
@@ -57,7 +57,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <select class="form-select form-select-sm mb-2" name="decision" required aria-label="Decision">
         <option value="">Does the member qualify?</option><option value="passed">Yes, qualifies</option><option value="declined">No, does not qualify</option></select>
-      {% if order.status == 'sourcing_quote' %}<label class="form-label" for="assessed_price">Price to check <span class="text-muted">(change it if you know the real price; the member budgeted ₦{{ '{:,.0f}'.format(order.expected_spend or 0) }})</span></label>
+      {% if order.status == 'sourcing_quote' %}<label class="form-label" for="assessed_price">Price to check <span class="text-muted">(change it if you know the real price; the member budgeted {{ cur_symbol() }}{{ '{:,.0f}'.format(order.expected_spend or 0) }})</span></label>
       <input class="form-control form-control-sm mb-2" type="number" min="1" step=".01" id="assessed_price" name="assessed_price" value="{{ '%.2f' % (order.expected_spend or 0) }}">{% endif %}
       <textarea class="form-control form-control-sm mb-2" name="decision_note" placeholder="Reason, shown to the member (required if they do not qualify)"></textarea>
       <button class="btn btn-sm btn-primary w-100">Send decision to member</button>

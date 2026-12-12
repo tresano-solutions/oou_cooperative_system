@@ -6,6 +6,7 @@ from datetime import datetime
 from xml.sax.saxutils import escape
 
 from database import last_insert_id
+from money import cur_code
 
 
 def ensure_asset_documents(db, order_id):
@@ -156,7 +157,7 @@ def render_asset_pdf(db, order_id, document_type):
         if document_type == 'invoice':
             item_data.append([description, Paragraph(escape(brand_model), styles['Small']),
                               Paragraph(escape(warranty), styles['Small']), str(quantity),
-                              f'NGN {unit_price:,.2f}', f'NGN {unit_price * quantity:,.2f}'])
+                              f'{cur_code()} {unit_price:,.2f}', f'{cur_code()} {unit_price * quantity:,.2f}'])
         else:
             item_data.append([description, Paragraph(escape(brand_model), styles['Small']),
                               Paragraph(escape(warranty), styles['Small']), str(quantity)])
@@ -170,10 +171,10 @@ def render_asset_pdf(db, order_id, document_type):
                                          ('PADDING',(0,0),(-1,-1),5)])))
     story.append(Spacer(1, 12))
     if document_type == 'invoice':
-        totals = [['Cooperative selling price', f'NGN {float(invoice["selling_subtotal"] or 0):,.2f}'],
-                  ['Finance charge', f'NGN {float(invoice["finance_charge"] or 0):,.2f}'],
-                  ['Total financed repayment', f'NGN {float(invoice["total_repayment"] or 0):,.2f}'],
-                  ['Delivery fee (separate)', f'NGN {float(invoice["delivery_fee"] or 0):,.2f}']]
+        totals = [['Cooperative selling price', f'{cur_code()} {float(invoice["selling_subtotal"] or 0):,.2f}'],
+                  ['Finance charge', f'{cur_code()} {float(invoice["finance_charge"] or 0):,.2f}'],
+                  ['Total financed repayment', f'{cur_code()} {float(invoice["total_repayment"] or 0):,.2f}'],
+                  ['Delivery fee (separate)', f'{cur_code()} {float(invoice["delivery_fee"] or 0):,.2f}']]
         story.append(Table(totals, colWidths=[105*mm, 62*mm], style=TableStyle([
             ('ALIGN',(1,0),(1,-1),'RIGHT'), ('LINEABOVE',(0,2),(-1,2),1,colors.HexColor('#0B3475')),
             ('FONTNAME',(0,2),(-1,2),'Helvetica-Bold'), ('PADDING',(0,0),(-1,-1),6)])))
@@ -184,8 +185,8 @@ def render_asset_pdf(db, order_id, document_type):
                     else schedule_snapshot(order['selling_subtotal'], order['annual_interest_rate'], order['tenure_months']))
         rows = [['Instalment', 'Amount', 'Principal', 'Finance charge', 'Balance after']]
         for row in snapshot['schedule']:
-            rows.append([str(row['month']), f'NGN {row["payment"]:,.2f}', f'NGN {row["principal"]:,.2f}',
-                         f'NGN {row["interest"]:,.2f}', f'NGN {row["balance"]:,.2f}'])
+            rows.append([str(row['month']), f'{cur_code()} {row["payment"]:,.2f}', f'{cur_code()} {row["principal"]:,.2f}',
+                         f'{cur_code()} {row["interest"]:,.2f}', f'{cur_code()} {row["balance"]:,.2f}'])
         story.extend([Spacer(1, 10), Paragraph('Repayment schedule', styles['Heading3']),
                       Table(rows, colWidths=[24*mm, 35*mm, 35*mm, 35*mm, 38*mm], repeatRows=1, style=TableStyle([
                           ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#EEF4FF')),

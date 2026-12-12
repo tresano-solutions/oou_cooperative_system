@@ -25,7 +25,7 @@
                 <td><span class="badge bg-{{ 'danger' if e.case_type=='missed_deduction' else 'secondary' }}">{{ e.case_type|replace('_',' ')|title }}</span></td>
                 <td>{{ e.member_name }}<div class="small text-muted">{{ e.member_number }}</div></td>
                 <td class="text-end">{{ e.month_number or '—' }}</td>
-                <td class="text-end">₦{{ "{:,.2f}".format(e.amount or 0) }}</td>
+                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(e.amount or 0) }}</td>
                 <td class="small">{{ e.description }}{% if e.resolution_note %}<div class="text-muted">Resolution: {{ e.resolution_note }}</div>{% endif %}</td>
                 <td><span class="badge bg-{{ 'success' if e.status=='resolved' else 'warning text-dark' }}">{{ e.status|title }}</span></td>
                 <td class="text-end">

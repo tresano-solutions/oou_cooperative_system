@@ -20,6 +20,7 @@ from ledger import (post_journal_required, get_default_cash_account, OPERATING_E
                     HONORARIUM)
 import permissions as perms
 import loan_limits
+from money import CURRENCIES, currency_locked, cur_code, cur_symbol, forget_cached_currency
 
 admin_panel = Blueprint('admin_panel', __name__)
 
@@ -411,6 +412,8 @@ def settings():
 
         return render_template('admin/settings.html',
                                settings=settings_dict,
+                               currencies=CURRENCIES,
+                               currency_locked=currency_locked(db),
                                system_users=user_list,
                                mobile_devices=mobile_devices,
                                sms_log=sms_log,
@@ -478,9 +481,21 @@ def update_settings():
                 continue
             if not value and key not in _CLEARABLE_SETTING_KEYS:
                 continue
+            if key == 'currency':
+                value = value.strip().upper()
+                if value == cur_code():
+                    continue
+                if value not in CURRENCIES:
+                    flash('That currency is not supported.', 'warning')
+                    continue
+                if currency_locked(db):
+                    flash('The currency cannot be changed once money has been recorded: '
+                          f'the existing amounts are in {cur_code()}.', 'danger')
+                    continue
             _upsert_setting(db, key, value)
             updated += 1
         db.commit()
+        forget_cached_currency()
         audit(db, 'UPDATE_SETTINGS', 'settings', f'System settings updated ({updated} keys)')
         if ignored:
             flash(f'Ignored unsupported setting keys: {", ".join(sorted(set(ignored)))}', 'warning')
@@ -584,7 +599,7 @@ def add_expense():
             ], reference=expense_number, source_module='expenses', created_by=current_user.id)
             db.commit()
             audit(db, 'ADD_EXPENSE', 'expenses',
-                  f"Recorded expense {expense_number} – ₦{finite_float(request.form['amount']):,.2f}")
+                  f"Recorded expense {expense_number} – {cur_symbol()}{finite_float(request.form['amount']):,.2f}")
             flash('Expense recorded successfully!', 'success')
         except Exception as e:
             db.rollback()
@@ -634,7 +649,7 @@ def add_revenue():
             ], reference=revenue_number, source_module='revenue', created_by=current_user.id)
             db.commit()
             audit(db, 'ADD_REVENUE', 'revenue',
-                  f"Recorded revenue {revenue_number} – ₦{finite_float(request.form['amount']):,.2f}")
+                  f"Recorded revenue {revenue_number} – {cur_symbol()}{finite_float(request.form['amount']):,.2f}")
             flash('Revenue recorded successfully!', 'success')
         except Exception as e:
             db.rollback()

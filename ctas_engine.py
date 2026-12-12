@@ -10,6 +10,7 @@ eligibility, cycle transitions, and the balloted payout order.
 import calendar
 import random
 from datetime import date, datetime, timedelta
+from money import cur_symbol
 
 # Subscription lifecycle (mirrors ctas_subscriptions.status).
 SUB_SUBMITTED = 'submitted'
@@ -292,9 +293,9 @@ def affordability(db, member, cycle, target_amount, tenure_months):
         capacity = round((annual / 12.0) * ratio, 2)
         ok = deduction <= capacity
         return ok, 'salary', (
-            f'Monthly deduction ₦{deduction:,.2f} within {ratio:.0%} of monthly salary (₦{capacity:,.2f}).'
+            f'Monthly deduction {cur_symbol()}{deduction:,.2f} within {ratio:.0%} of monthly salary ({cur_symbol()}{capacity:,.2f}).'
             if ok else
-            f'Monthly deduction ₦{deduction:,.2f} exceeds {ratio:.0%} of monthly salary (₦{capacity:,.2f}).')
+            f'Monthly deduction {cur_symbol()}{deduction:,.2f} exceeds {ratio:.0%} of monthly salary ({cur_symbol()}{capacity:,.2f}).')
 
     # default: savings-based exposure cap
     savings = _f(member['total_savings']) if 'total_savings' in member.keys() else 0.0
@@ -302,9 +303,9 @@ def affordability(db, member, cycle, target_amount, tenure_months):
     max_target = round(multiple * savings, 2)
     ok = _f(target_amount) <= max_target
     return ok, 'savings', (
-        f'Target ₦{_f(target_amount):,.2f} within {multiple:g}× savings (max ₦{max_target:,.2f}).'
+        f'Target {cur_symbol()}{_f(target_amount):,.2f} within {multiple:g}× savings (max {cur_symbol()}{max_target:,.2f}).'
         if ok else
-        f'Target ₦{_f(target_amount):,.2f} exceeds {multiple:g}× your savings balance (max ₦{max_target:,.2f}).')
+        f'Target {cur_symbol()}{_f(target_amount):,.2f} exceeds {multiple:g}× your savings balance (max {cur_symbol()}{max_target:,.2f}).')
 
 
 # ── Security cover ────────────────────────────────────────────────────────────
@@ -499,8 +500,8 @@ def check_eligibility(db, member, cycle, target_amount, tenure_months, exclude_c
         'min_payout_position': min_pos,
         'security_message': (
             'Security cover not required for this cycle.' if ratio <= 0 else
-            f"Cover ₦{security['total']:,.2f} backs a payout from position {min_pos} "
-            f"(exposure ₦{exposure_at_position(cycle, min_pos, target_amount):,.2f} "
+            f"Cover {cur_symbol()}{security['total']:,.2f} backs a payout from position {min_pos} "
+            f"(exposure {cur_symbol()}{exposure_at_position(cycle, min_pos, target_amount):,.2f} "
             f"at {ratio:.0%} cover)." + (
                 '' if min_pos <= earliest else
                 f" Too thin for position {earliest}, so this member is held back to {min_pos}.")

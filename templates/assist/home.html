@@ -4,7 +4,7 @@
 <div class="container-fluid" style="max-width:900px">
     <h2><i class="fas fa-hands-helping"></i> Helping {{ member.first_name }} {{ member.last_name }}</h2>
     <p class="text-muted">{{ member.member_number or '' }}{% if member.phone %} · {{ member.phone }}{% endif %}
-        · Savings balance ₦{{ "{:,.2f}".format(savings or 0) }}</p>
+        · Savings balance {{ cur_symbol() }}{{ "{:,.2f}".format(savings or 0) }}</p>
     <p>What does {{ member.first_name }} want to do? Read each step out to them and enter what they tell you.</p>
 
     <div class="row g-3">

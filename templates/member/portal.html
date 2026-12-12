@@ -73,8 +73,8 @@
                     <div class="metric-icon"><i class="fas fa-piggy-bank"></i></div>
                     <div>
                         <div class="metric-label">Savings Balance</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(member.total_savings) }}</div>
-                        <small class="text-muted">₦{{ "{:,.2f}".format(member.total_contributions) }} contributions</small>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings) }}</div>
+                        <small class="text-muted">{{ cur_symbol() }}{{ "{:,.2f}".format(member.total_contributions) }} contributions</small>
                     </div>
                 </div>
             </div>
@@ -85,7 +85,7 @@
                     <div class="metric-icon"><i class="fas fa-hand-holding-usd"></i></div>
                     <div>
                         <div class="metric-label">Active Loans</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(active_loans_total) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(active_loans_total) }}</div>
                         <small class="text-muted">{{ active_loans_count }} loan(s) active</small>
                     </div>
                 </div>
@@ -98,7 +98,7 @@
                     <div class="metric-icon"><i class="fas fa-calculator"></i></div>
                     <div>
                         <div class="metric-label">Loan Eligibility</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(member.loan_eligibility_amount) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(member.loan_eligibility_amount) }}</div>
                         {% include 'includes/member_loan_limits.html' %}
                     </div>
                 </div>
@@ -111,7 +111,7 @@
                     <div class="metric-icon"><i class="fas fa-chart-line"></i></div>
                     <div>
                         <div class="metric-label">Share Capital</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(member.share_capital) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(member.share_capital) }}</div>
                         <small class="text-muted">Your equity stake</small>
                     </div>
                 </div>
@@ -197,7 +197,7 @@
                                 <tr>
                                     <td>{{ saving.date|fmtdt('%d/%m/%Y') }}</td>
                                     <td>{{ saving.month }}</td>
-                                    <td>₦{{ "{:,.2f}".format(saving.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}</td>
                                     <td>
                                         {% if saving.late_fee > 0 %}
                                         <span class="badge bg-warning">Late</span>
@@ -236,11 +236,11 @@
                         <div class="row g-2 mb-2">
                             <div class="col-6">
                                 <small class="text-muted">Amount:</small>
-                                <strong>₦{{ "{:,.2f}".format(loan.amount) }}</strong>
+                                <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</strong>
                             </div>
                             <div class="col-6">
                                 <small class="text-muted">Balance:</small>
-                                <strong>₦{{ "{:,.2f}".format(loan.balance) }}</strong>
+                                <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</strong>
                             </div>
                         </div>
                         <div class="progress mb-2" style="height: 8px;">

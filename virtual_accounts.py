@@ -28,6 +28,7 @@ from datetime import datetime
 from ledger import (CASH, LOANS_RECEIVABLE, LOAN_INTEREST_INCOME, MEMBER_DEPOSITS,
                     SHARE_CAPITAL, get_default_cash_account, post_journal_required)
 from utils import share_capital_split, split_repayment
+from money import cur_symbol
 
 # Liability — money received from a member but not yet applied to anything.
 VA_UNALLOCATED = '2010'
@@ -392,7 +393,7 @@ def apply_plan(db, receipt_id, plan, created_by=None):
     if total <= 0:
         return False, 'Nothing to apply.'
     if total > available + 0.005:
-        return False, (f'Only ₦{available:,.2f} of this transfer is left to apply.')
+        return False, (f'Only {cur_symbol()}{available:,.2f} of this transfer is left to apply.')
 
     member_id = receipt['member_id']
     notes = []
@@ -467,8 +468,8 @@ def _apply_to_savings(db, receipt, member_id, amount, created_by):
                       source_id=alloc_id, created_by=created_by)
 
     if share:
-        return (f'₦{deposit:,.2f} to savings, ₦{share:,.2f} to share capital')
-    return f'₦{deposit:,.2f} to savings'
+        return (f'{cur_symbol()}{deposit:,.2f} to savings, {cur_symbol()}{share:,.2f} to share capital')
+    return f'{cur_symbol()}{deposit:,.2f} to savings'
 
 
 def _apply_to_loan(db, receipt, member_id, loan_id, amount, created_by):
@@ -509,7 +510,7 @@ def _apply_to_loan(db, receipt, member_id, loan_id, amount, created_by):
         {'account': LOAN_INTEREST_INCOME, 'credit': interest, 'memo': 'Interest earned'},
     ], reference=rep_num, source_module='va_loan', source_id=alloc_id, created_by=created_by)
 
-    return f"₦{amount:,.2f} to loan {loan['loan_number']}"
+    return f"{cur_symbol()}{amount:,.2f} to loan {loan['loan_number']}"
 
 
 def _apply_to_ctas(db, receipt, member_id, subscription_id, period, amount, created_by):
@@ -544,9 +545,9 @@ def _apply_to_ctas(db, receipt, member_id, subscription_id, period, amount, crea
         db.execute('UPDATE virtual_account_allocations SET amount = ? WHERE id = ?',
                    (posted, alloc_id))
         extra = _apply_to_savings(db, receipt, member_id, leftover, created_by)
-        return f'₦{posted:,.2f} to Target Advance, {extra}' if posted > 0 else extra
+        return f'{cur_symbol()}{posted:,.2f} to Target Advance, {extra}' if posted > 0 else extra
 
-    return f'₦{posted:,.2f} to Target Advance (period {period})'
+    return f'{cur_symbol()}{posted:,.2f} to Target Advance (period {period})'
 
 
 def auto_allocate(db, receipt_id):

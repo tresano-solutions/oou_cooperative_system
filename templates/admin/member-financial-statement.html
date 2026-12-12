@@ -15,7 +15,7 @@
     <div class="col-sm-4"><label for="statementTo" class="form-label">To</label><input id="statementTo" name="to_date" type="date" class="form-control" value="{{ report.to_date }}" required></div>
     <div class="col-sm-4 d-flex align-items-end"><button class="btn btn-primary">Apply period</button></div>
   </form>
-  <p>Period: {{ report.from_date }} to {{ report.to_date }}. Amounts in NGN.</p>
+  <p>Period: {{ report.from_date }} to {{ report.to_date }}. Amounts in {{ cur_code() }}.</p>
   <div class="table-responsive mb-4"><table class="table table-sm">
     <thead><tr><th>Position</th><th class="text-end">Opening</th><th class="text-end">Closing</th></tr></thead>
     <tbody>{% for key, label in [('savings', 'Savings'), ('shares', 'Share capital'), ('loan', 'Loan obligations including interest')] %}
@@ -31,7 +31,7 @@
   <h5 class="mt-4">Loan Accounts</h5>
   <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Loan</th><th>Type</th><th>Principal</th><th>Agreed total</th><th>Period-end balance</th><th>Current balance</th></tr></thead>
     <tbody>{% for loan in report.loans %}<tr><td>{{ loan.number }}</td><td>{{ loan.purpose }}</td>{% for key in ['principal','agreed_total','period_balance','current_balance'] %}<td>{{ '{:,.2f}'.format(loan[key]) }}</td>{% endfor %}</tr>
-    {% if loan.reconciliation_difference %}<tr><td colspan="6" class="text-danger">Reconciliation required for {{ loan.number }}: recorded current balance differs from transaction history by NGN {{ '{:,.2f}'.format(loan.reconciliation_difference) }}.</td></tr>{% endif %}
+    {% if loan.reconciliation_difference %}<tr><td colspan="6" class="text-danger">Reconciliation required for {{ loan.number }}: recorded current balance differs from transaction history by {{ cur_code() }} {{ '{:,.2f}'.format(loan.reconciliation_difference) }}.</td></tr>{% endif %}
     {% else %}<tr><td colspan="6">No disbursed loan accounts.</td></tr>{% endfor %}</tbody></table></div>
   <p class="small text-muted">Loan opening obligations include agreed interest. Reversals take effect on their recorded dates. Historical balances depend on the transaction history migrated into CoopMS.</p>
 </div>

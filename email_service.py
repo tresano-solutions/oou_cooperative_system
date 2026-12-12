@@ -27,6 +27,7 @@ from email.utils import parseaddr
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text      import MIMEText
+from money import cur_code, cur_symbol
 
 log = logging.getLogger(__name__)
 
@@ -547,9 +548,9 @@ def send_savings_change_request_email(recipient: str, member: dict,
         f'to their monthly savings.</p>'
         f'<table cellpadding="6" style="border-collapse:collapse;margin:14px 0">'
         f'<tr><td style="color:#5f6d86">Currently</td>'
-        f'<td style="font-weight:600">&#8358;{current_amount:,.2f}</td></tr>'
+        f'<td style="font-weight:600">{cur_symbol()}{current_amount:,.2f}</td></tr>'
         f'<tr><td style="color:#5f6d86">Requested</td>'
-        f'<td style="font-weight:600">&#8358;{requested_amount:,.2f}</td></tr>'
+        f'<td style="font-weight:600">{cur_symbol()}{requested_amount:,.2f}</td></tr>'
         f'<tr><td style="color:#5f6d86">Reason</td><td>{reason or "—"}</td></tr>'
         f'</table>'
         f'{button}'
@@ -569,7 +570,7 @@ def send_loan_approval_email(recipient: str, member: dict,
         amount = loan.get('amount', 0)
         html = (
             f'<p>Dear {member.get("full_name", "Member")},</p>'
-            f'<p>Your loan application for <strong>&#8358;{amount:,.2f}</strong> '
+            f'<p>Your loan application for <strong>{cur_symbol()}{amount:,.2f}</strong> '
             f'has been <strong>approved</strong>.</p>'
             f'<p>The funds will be disbursed shortly. Log in to your portal for details.</p>'
         )
@@ -609,7 +610,7 @@ def send_payment_confirmation_email(recipient: str, member: dict,
         amount = transaction.get('amount', 0)
         html = (
             f'<p>Dear {member.get("full_name", "Member")},</p>'
-            f'<p>Your savings payment of <strong>&#8358;{amount:,.2f}</strong> '
+            f'<p>Your savings payment of <strong>{cur_symbol()}{amount:,.2f}</strong> '
             f'has been recorded successfully.</p>'
             f'<p>Log in to your portal to view your updated balance.</p>'
         )
@@ -638,10 +639,10 @@ def send_loan_repayment_email(recipient: str, member: dict, loan: dict,
         f'<tr><td><strong>Loan number</strong></td><td>{loan_number}</td></tr>'
         f'<tr><td><strong>Repayment reference</strong></td><td>{reference}</td></tr>'
         f'<tr><td><strong>Date</strong></td><td>{date}</td></tr>'
-        f'<tr><td><strong>Amount paid</strong></td><td>&#8358;{amount:,.2f}</td></tr>'
-        f'<tr><td><strong>Principal portion</strong></td><td>&#8358;{principal:,.2f}</td></tr>'
-        f'<tr><td><strong>Interest portion</strong></td><td>&#8358;{interest:,.2f}</td></tr>'
-        f'<tr><td><strong>Outstanding balance</strong></td><td>&#8358;{balance:,.2f}</td></tr>'
+        f'<tr><td><strong>Amount paid</strong></td><td>{cur_symbol()}{amount:,.2f}</td></tr>'
+        f'<tr><td><strong>Principal portion</strong></td><td>{cur_symbol()}{principal:,.2f}</td></tr>'
+        f'<tr><td><strong>Interest portion</strong></td><td>{cur_symbol()}{interest:,.2f}</td></tr>'
+        f'<tr><td><strong>Outstanding balance</strong></td><td>{cur_symbol()}{balance:,.2f}</td></tr>'
         f'</table>'
     )
     if repayment_url:
@@ -652,8 +653,8 @@ def send_loan_repayment_email(recipient: str, member: dict, loan: dict,
         f'Dear {full_name},\n\n'
         f'Loan repayment recorded.\n'
         f'Loan: {loan_number}\nReference: {reference}\nDate: {date}\n'
-        f'Amount paid: NGN {amount:,.2f}\nPrincipal: NGN {principal:,.2f}\n'
-        f'Interest: NGN {interest:,.2f}\nOutstanding balance: NGN {balance:,.2f}\n'
+        f'Amount paid: {cur_code()} {amount:,.2f}\nPrincipal: {cur_code()} {principal:,.2f}\n'
+        f'Interest: {cur_code()} {interest:,.2f}\nOutstanding balance: {cur_code()} {balance:,.2f}\n'
     )
     send_email(recipient, f'Loan Repayment Recorded - {_coop_name()}', html, text,
                background=True)
@@ -668,7 +669,7 @@ def send_guarantor_request_email(recipient: str, guarantor: dict, applicant: dic
     html = (
         f'<p>Dear {full},</p>'
         f'<p><strong>{app_name}</strong> has requested you to stand as guarantor for a '
-        f'loan of <strong>&#8358;{float(amount):,.2f}</strong> (ref {loan_number}).</p>'
+        f'loan of <strong>{cur_symbol()}{float(amount):,.2f}</strong> (ref {loan_number}).</p>'
         f'<p>Please log in to your member portal to <strong>accept or decline</strong> this request.</p>'
     )
     send_email(recipient, f'Guarantor Request - {_coop_name()}', html,

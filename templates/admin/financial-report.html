@@ -52,25 +52,25 @@
                     <tr><th colspan="2" class="text-muted">Income</th></tr>
                     {% for l in inc.income_lines %}
                     <tr><td class="ps-4">{% if can('accounting.view') and l.code %}<a href="{{ url_for('accounting.account_ledger_view', code=l.code) }}" title="Trace this figure to its journal entries">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(l.amount) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(l.amount) }}</td></tr>
                     {% endfor %}
                     <tr class="fw-semibold border-top">
                         <td>Total income</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(inc.total_income) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(inc.total_income) }}</td></tr>
 
                     <tr><th colspan="2" class="text-muted pt-3">Expenses</th></tr>
                     {% for l in inc.expense_lines %}
                     <tr><td class="ps-4">{% if can('accounting.view') and l.code %}<a href="{{ url_for('accounting.account_ledger_view', code=l.code) }}" title="Trace this figure to its journal entries">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</td>
-                        <td class="text-end">(₦{{ "{:,.2f}".format(l.amount) }})</td></tr>
+                        <td class="text-end">({{ cur_symbol() }}{{ "{:,.2f}".format(l.amount) }})</td></tr>
                     {% endfor %}
                     <tr class="fw-semibold border-top">
                         <td>Total expenses</td>
-                        <td class="text-end">(₦{{ "{:,.2f}".format(inc.total_expenses) }})</td></tr>
+                        <td class="text-end">({{ cur_symbol() }}{{ "{:,.2f}".format(inc.total_expenses) }})</td></tr>
 
                     <tr class="table-info fw-bold border-top">
                         <td>Net surplus / (deficit)</td>
                         <td class="text-end {% if inc.net_surplus < 0 %}text-danger{% endif %}">
-                            ₦{{ "{:,.2f}".format(inc.net_surplus) }}</td></tr>
+                            {{ cur_symbol() }}{{ "{:,.2f}".format(inc.net_surplus) }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -101,11 +101,11 @@
                             <tr><th colspan="2" class="text-muted">Assets</th></tr>
                             {% for l in bs.asset_lines %}
                             <tr><td class="ps-4">{% if can('accounting.view') and l.code %}<a href="{{ url_for('accounting.account_ledger_view', code=l.code) }}" title="Trace this figure to its journal entries">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(l.amount) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(l.amount) }}</td></tr>
                             {% endfor %}
                             <tr class="fw-bold border-top">
                                 <td>Total assets</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(bs.total_assets) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(bs.total_assets) }}</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -122,18 +122,18 @@
                             <tr><th colspan="2" class="text-muted">Liabilities</th></tr>
                             {% for l in bs.liability_lines %}
                             <tr><td class="ps-4">{% if can('accounting.view') and l.code %}<a href="{{ url_for('accounting.account_ledger_view', code=l.code) }}" title="Trace this figure to its journal entries">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(l.amount) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(l.amount) }}</td></tr>
                             {% endfor %}
                             <tr class="fw-semibold"><td>Total liabilities</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(bs.total_liabilities) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(bs.total_liabilities) }}</td></tr>
                             <tr><th colspan="2" class="text-muted pt-3">Equity</th></tr>
                             {% for l in bs.equity_lines %}
                             <tr><td class="ps-4">{% if can('accounting.view') and l.code %}<a href="{{ url_for('accounting.account_ledger_view', code=l.code) }}" title="Trace this figure to its journal entries">{{ l.name }}</a>{% else %}{{ l.name }}{% endif %}</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(l.amount) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(l.amount) }}</td></tr>
                             {% endfor %}
                             <tr class="fw-bold border-top">
                                 <td>Total liabilities &amp; equity</td>
-                                <td class="text-end">₦{{ "{:,.2f}".format(bs.total_liabilities + bs.total_equity) }}</td></tr>
+                                <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(bs.total_liabilities + bs.total_equity) }}</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -162,23 +162,23 @@
                 </thead>
                 <tbody>
                     <tr><td>Opening cash</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(cf.opening) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(cf.opening) }}</td></tr>
                     {% for cat in ['operating', 'investing', 'financing'] %}
                         {% if cf.groups[cat] %}
                         <tr><th colspan="2" class="text-muted pt-3 text-capitalize">{{ cat }} activities</th></tr>
                             {% for it in cf.groups[cat] %}
                             <tr><td class="ps-4">{{ it.name }}</td>
-                                <td class="text-end {% if it.amount < 0 %}text-danger{% endif %}">₦{{ "{:,.2f}".format(it.amount) }}</td></tr>
+                                <td class="text-end {% if it.amount < 0 %}text-danger{% endif %}">{{ cur_symbol() }}{{ "{:,.2f}".format(it.amount) }}</td></tr>
                             {% endfor %}
                         <tr class="fw-semibold border-top">
                             <td class="ps-2">Net cash from {{ cat }}</td>
-                            <td class="text-end">₦{{ "{:,.2f}".format(cf.subtotals[cat]) }}</td></tr>
+                            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(cf.subtotals[cat]) }}</td></tr>
                         {% endif %}
                     {% endfor %}
                     <tr class="fw-bold border-top"><td>Net change in cash</td>
-                        <td class="text-end {% if cf.net_change < 0 %}text-danger{% endif %}">₦{{ "{:,.2f}".format(cf.net_change) }}</td></tr>
+                        <td class="text-end {% if cf.net_change < 0 %}text-danger{% endif %}">{{ cur_symbol() }}{{ "{:,.2f}".format(cf.net_change) }}</td></tr>
                     <tr class="table-info fw-bold"><td>Closing cash</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(cf.closing) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(cf.closing) }}</td></tr>
                 </tbody>
             </table>
         </div>
@@ -201,13 +201,13 @@
                 </thead>
                 <tbody>
                     <tr><td>Dividend to members (50%)</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(appr.dividend) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.dividend) }}</td></tr>
                     <tr><td>Statutory reserve (30%)</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(appr.reserve) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.reserve) }}</td></tr>
                     <tr><td>Honorarium (10%)</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(appr.honorarium) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.honorarium) }}</td></tr>
                     <tr><td>Other appropriations (10%)</td>
-                        <td class="text-end">₦{{ "{:,.2f}".format(appr.other) }}</td></tr>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.other) }}</td></tr>
                 </tbody>
             </table>
             <p class="small text-muted mt-2 mb-0">Projected appropriation of the period's net surplus per bye-law rates.</p>

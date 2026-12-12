@@ -23,7 +23,7 @@
         <span class="metric-icon me-3" style="background:rgba(37,99,235,.12);color:#2563eb;"><i class="fas fa-coins"></i></span>
         <div>
           <div class="metric-label">Total Investments</div>
-          <div class="metric-value">₦{{ "{:,.2f}".format(total_investments) }}</div>
+          <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_investments) }}</div>
         </div>
       </div>
     </div>
@@ -48,7 +48,7 @@
                         <tr>
                             <td>{{ investment.name }}</td>
                             <td>{{ investment.type }}</td>
-                            <td>₦{{ "{:,.2f}".format(investment.amount) }}</td>
+                            <td>{{ cur_symbol() }}{{ "{:,.2f}".format(investment.amount) }}</td>
                             <td>{{ investment.date[:10] }}</td>
                             <td>
                                 <span class="badge bg-success">{{ investment.approval_status }}</span>

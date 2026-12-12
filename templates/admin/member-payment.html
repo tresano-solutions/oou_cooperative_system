@@ -53,7 +53,7 @@
                             <div class="col-md-4">
                                 <label class="form-label fw-semibold">Amount Received</label>
                                 <div class="input-group">
-                                    <span class="input-group-text">&#8358;</span>
+                                    <span class="input-group-text">{{ cur_symbol() }}</span>
                                     <input type="number" name="amount" id="receiptAmount" class="form-control" min="0" step="0.01" required>
                                 </div>
                             </div>
@@ -92,7 +92,7 @@
                             <div class="col-md-7">
                                 <label class="form-label fw-semibold">Increase Savings</label>
                                 <div class="input-group">
-                                    <span class="input-group-text">&#8358;</span>
+                                    <span class="input-group-text">{{ cur_symbol() }}</span>
                                     <input type="number" name="savings_amount" id="savingsAmount" class="form-control allocation-input" min="0" step="0.01" value="0">
                                 </div>
                                 <div class="form-text">This creates a savings subledger row and credits member deposits/share capital.</div>
@@ -100,7 +100,7 @@
                             <div class="col-md-5">
                                 <div class="alert alert-light border mb-0">
                                     <div class="small text-muted">Selected member loan balance</div>
-                                    <div class="fw-bold" id="memberLoanTotal">&#8358;0.00</div>
+                                    <div class="fw-bold" id="memberLoanTotal">{{ cur_symbol() }}0.00</div>
                                 </div>
                             </div>
                         </div>
@@ -124,10 +124,10 @@
                                             <div class="fw-semibold">{{ loan.loan_number }}</div>
                                             <small class="text-muted">{{ loan.first_name }} {{ loan.last_name }}</small>
                                         </td>
-                                        <td class="text-end">&#8358;{{ "{:,.2f}".format(loan.balance or 0) }}</td>
+                                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance or 0) }}</td>
                                         <td>
                                             <div class="input-group input-group-sm">
-                                                <span class="input-group-text">&#8358;</span>
+                                                <span class="input-group-text">{{ cur_symbol() }}</span>
                                                 <input type="number"
                                                        class="form-control allocation-input loan-amount"
                                                        name="loan_amount_{{ loan.id }}"
@@ -155,19 +155,19 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between py-2 border-bottom">
                             <span class="text-muted">Amount received</span>
-                            <strong id="summaryReceipt">&#8358;0.00</strong>
+                            <strong id="summaryReceipt">{{ cur_symbol() }}0.00</strong>
                         </div>
                         <div class="d-flex justify-content-between py-2 border-bottom">
                             <span class="text-muted">Savings allocation</span>
-                            <strong id="summarySavings">&#8358;0.00</strong>
+                            <strong id="summarySavings">{{ cur_symbol() }}0.00</strong>
                         </div>
                         <div class="d-flex justify-content-between py-2 border-bottom">
                             <span class="text-muted">Loan allocation</span>
-                            <strong id="summaryLoans">&#8358;0.00</strong>
+                            <strong id="summaryLoans">{{ cur_symbol() }}0.00</strong>
                         </div>
                         <div class="d-flex justify-content-between py-3">
                             <span class="text-muted">Unallocated</span>
-                            <strong id="summaryUnallocated" class="text-danger">&#8358;0.00</strong>
+                            <strong id="summaryUnallocated" class="text-danger">{{ cur_symbol() }}0.00</strong>
                         </div>
                         <div class="alert alert-info small">
                             <i class="fas fa-info-circle"></i>
@@ -208,9 +208,9 @@
                         <td class="font-monospace small">{{ receipt.receipt_number }}</td>
                         <td>{{ receipt.first_name }} {{ receipt.last_name }}<br><small class="text-muted">{{ receipt.member_number }}</small></td>
                         <td>{{ receipt.bank_account }} - {{ receipt.bank_name or '' }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(receipt.amount or 0) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(receipt.allocated_savings or 0) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(receipt.allocated_loans or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(receipt.amount or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(receipt.allocated_savings or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(receipt.allocated_loans or 0) }}</td>
                         <td>
                             {% if receipt.reversed_at %}
                             <span class="badge bg-secondary">Reversed</span>
@@ -237,7 +237,7 @@
                                             <div class="modal-body">
                                                 <p>
                                                     Reverse <strong>{{ receipt.receipt_number }}</strong> for
-                                                    <strong>&#8358;{{ "{:,.2f}".format(receipt.amount or 0) }}</strong>.
+                                                    <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(receipt.amount or 0) }}</strong>.
                                                 </p>
                                                 <div class="alert alert-warning small">
                                                     This posts an offsetting journal and reverses the linked savings and loan allocations together.
@@ -271,7 +271,7 @@
 
 {% block extra_js %}
 <script>
-const fmtMoney = (value) => '₦' + Number(value || 0).toLocaleString(undefined, {
+const fmtMoney = (value) => '{{ cur_symbol() }}' + Number(value || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
 });

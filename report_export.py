@@ -25,6 +25,7 @@ import io
 from datetime import datetime
 
 from flask import make_response, flash, redirect, request
+from money import cur_code
 
 
 def _numeric_columns(section):
@@ -42,7 +43,7 @@ def _numeric_columns(section):
 
 
 def _fmt(cell):
-    return f"₦{cell:,.2f}" if isinstance(cell, (int, float)) else str(cell)
+    return f"{cur_code()} {cell:,.2f}" if isinstance(cell, (int, float)) else str(cell)
 
 
 def to_pdf(report):

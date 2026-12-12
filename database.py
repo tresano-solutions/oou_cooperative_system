@@ -2499,6 +2499,18 @@ def init_db():
         except Exception as e:
             print(f"Error inserting setting {key}: {e}")
 
+    # Until this release the currency setting was stored but never read, so every
+    # installation with books was in fact keeping them in Naira — whatever the
+    # dropdown happened to say. Settle that once, before the setting takes effect.
+    if not db.execute("SELECT 1 FROM settings WHERE key = 'currency_adopted'").fetchone():
+        from money import currency_locked
+        if currency_locked(db):
+            db.execute("UPDATE settings SET value = 'NGN' WHERE key = 'currency'")
+        db.execute('''
+            INSERT INTO settings (key, value, description) VALUES (?, ?, ?)
+            ON CONFLICT(key) DO NOTHING
+        ''', ('currency_adopted', '1', 'Set once when the currency setting started being applied'))
+
     # ── Seed / refresh default staff accounts ─────────────────────────────────
     existing_users = {
         row['username']

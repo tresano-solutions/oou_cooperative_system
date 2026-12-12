@@ -30,13 +30,13 @@
         <div class="col-md-3">
             <div class="card h-100"><div class="card-body">
                 <div class="small text-muted">Savings Amount</div>
-                <div class="h4 mb-0 text-success">&#8358;{{ "{:,.2f}".format(batch.total_amount) }}</div>
+                <div class="h4 mb-0 text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_amount) }}</div>
             </div></div>
         </div>
         <div class="col-md-3">
             <div class="card h-100"><div class="card-body">
                 <div class="small text-muted">Late Fees</div>
-                <div class="h4 mb-0 text-warning">&#8358;{{ "{:,.2f}".format(batch.total_late_fee) }}</div>
+                <div class="h4 mb-0 text-warning">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_late_fee) }}</div>
             </div></div>
         </div>
         <div class="col-md-3">
@@ -139,10 +139,10 @@
                         <td>{{ r.month }}</td>
                         <td>{{ r.date|string|truncate(10, True, '') }}</td>
                         <td class="font-monospace small">{{ r.receipt_number }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(r.amount or 0) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(r.late_fee or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.amount or 0) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(r.late_fee or 0) }}</td>
                         <td class="text-end fw-semibold">
-                            &#8358;{{ "{:,.2f}".format((r.amount or 0) + (r.late_fee or 0)) }}
+                            {{ cur_symbol() }}{{ "{:,.2f}".format((r.amount or 0) + (r.late_fee or 0)) }}
                         </td>
                         <td>
                             {% if r.posted_to_gl %}
@@ -157,9 +157,9 @@
                 <tfoot class="table-secondary fw-bold">
                     <tr>
                         <td colspan="6">Totals</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(batch.total_amount) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(batch.total_late_fee) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(batch.total_amount + batch.total_late_fee) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_amount) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_late_fee) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_amount + batch.total_late_fee) }}</td>
                         <td></td>
                     </tr>
                 </tfoot>

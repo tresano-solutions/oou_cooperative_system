@@ -9,6 +9,7 @@ from flask_login import current_user, login_required
 from database import get_db, last_insert_id
 from email_service import send_email, run_in_background
 from utils import audit, member_savings_balance, role_required
+from money import cur_code
 
 communications = Blueprint('communications', __name__, url_prefix='/communications')
 
@@ -241,11 +242,11 @@ def _member_context(db, member, portal_url=None):
         'member_number': member['member_number'] or '',
         'email': member['email'] or '',
         'phone': member['phone'] or '',
-        'savings_balance': f"NGN {savings_balance:,.2f}",
-        'monthly_savings': f"NGN {monthly_savings:,.2f}",
+        'savings_balance': f"{cur_code()} {savings_balance:,.2f}",
+        'monthly_savings': f"{cur_code()} {monthly_savings:,.2f}",
         'savings_due_day': _settings_value(db, 'savings_due_day', '10'),
-        'loan_balance': f"NGN {loan_balance:,.2f}",
-        'loan_monthly_payment': f"NGN {loan_monthly_payment:,.2f}",
+        'loan_balance': f"{cur_code()} {loan_balance:,.2f}",
+        'loan_monthly_payment': f"{cur_code()} {loan_monthly_payment:,.2f}",
         'loan_next_payment_date': loan_next_payment_date,
         'profile_completion': f"{_profile_percent(member)}%",
         'portal_link': portal_url if portal_url is not None else _portal_link(),

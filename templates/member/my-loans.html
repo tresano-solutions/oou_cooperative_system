@@ -30,7 +30,7 @@
                     <span class="metric-icon me-3" style="background:rgba(37,99,235,.12);color:#2563eb;"><i class="fas fa-hand-holding-usd"></i></span>
                     <div>
                         <div class="metric-label">Disbursed Loans</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(total_loans_taken) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_loans_taken) }}</div>
                         <div class="text-muted small">{{ active_loans_count + completed_loans_count }} booked loan(s)</div>
                     </div>
                 </div>
@@ -42,7 +42,7 @@
                     <span class="metric-icon me-3" style="background:rgba(245,158,11,.14);color:#d97706;"><i class="fas fa-balance-scale"></i></span>
                     <div>
                         <div class="metric-label">Outstanding Balance</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(outstanding_balance) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(outstanding_balance) }}</div>
                         <div class="text-muted small">{{ active_loans_count }} active</div>
                     </div>
                 </div>
@@ -54,7 +54,7 @@
                     <span class="metric-icon me-3" style="background:rgba(16,185,129,.14);color:#059669;"><i class="fas fa-check-circle"></i></span>
                     <div>
                         <div class="metric-label">Total Repaid</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(total_repaid) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_repaid) }}</div>
                         <div class="text-muted small">{{ repayment_percentage }}% of total</div>
                     </div>
                 </div>
@@ -66,7 +66,7 @@
                     <span class="metric-icon me-3" style="background:rgba(6,182,212,.14);color:#0891b2;"><i class="fas fa-wallet"></i></span>
                     <div>
                         <div class="metric-label">Available Credit</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(available_credit) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(available_credit) }}</div>
                         <div class="text-muted small">Based on 2x savings</div>
                     </div>
                 </div>
@@ -119,15 +119,15 @@
                                         <div class="row g-3">
                                             <div class="col-md-3">
                                                 <small class="text-muted">Loan Amount</small>
-                                                <h6>₦{{ "{:,.2f}".format(loan.amount) }}</h6>
+                                                <h6>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</h6>
                                             </div>
                                             <div class="col-md-3">
                                                 <small class="text-muted">Balance</small>
-                                                <h6 class="text-danger">₦{{ "{:,.2f}".format(loan.balance) }}</h6>
+                                                <h6 class="text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(loan.balance) }}</h6>
                                             </div>
                                             <div class="col-md-3">
                                                 <small class="text-muted">Monthly Payment</small>
-                                                <h6>₦{{ "{:,.2f}".format(loan.monthly_payment) }}</h6>
+                                                <h6>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.monthly_payment) }}</h6>
                                             </div>
                                             <div class="col-md-3">
                                                 <small class="text-muted">Interest Rate</small>
@@ -220,7 +220,7 @@
                             <div class="d-flex justify-content-between align-items-center">
                                 <div>
                                     <h6>Loan #{{ loan.loan_number }}</h6>
-                                    <p class="mb-0">Requested: ₦{{ "{:,.2f}".format(loan.amount) }} | Purpose: {{ loan.purpose }}</p>
+                                    <p class="mb-0">Requested: {{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }} | Purpose: {{ loan.purpose }}</p>
                                     <small class="text-muted">Applied: {{ loan.date_applied|fmtdt('%d/%m/%Y') if loan.date_applied else 'N/A' }}</small>
                                 </div>
                                 <div>
@@ -254,11 +254,11 @@
                                 {% for loan in completed_loans %}
                                 <tr>
                                     <td>{{ loan.loan_number }}</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose }}</td>
                                     <td>{{ loan.date_approved|fmtdt('%d/%m/%Y') if loan.date_approved else 'N/A' }}</td>
                                     <td>{{ loan.completed_at|fmtdt('%d/%m/%Y') if loan.completed_at else 'N/A' }}</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.total_repayment) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.total_repayment) }}</td>
                                     <td>
                                         <a href="{{ url_for('portal.loan_detail', loan_id=loan.id) }}" 
                                            class="btn btn-sm btn-info">View</a>
@@ -289,7 +289,7 @@
                                 {% for loan in all_loans %}
                                 <tr>
                                     <td>{{ loan.loan_number }}</td>
-                                    <td>₦{{ "{:,.2f}".format(loan.amount) }}</td>
+                                    <td>{{ cur_symbol() }}{{ "{:,.2f}".format(loan.amount) }}</td>
                                     <td>{{ loan.purpose }}</td>
                                     <td>{{ loan.date_applied|fmtdt('%d/%m/%Y') if loan.date_applied else 'N/A' }}</td>
                                     <td>
@@ -309,7 +309,7 @@
                                     </td>
                                     <td>
                                         {% if loan.is_disbursed %}
-                                        ₦{{ "{:,.2f}".format(loan.account_balance) }}
+                                        {{ cur_symbol() }}{{ "{:,.2f}".format(loan.account_balance) }}
                                         {% else %}
                                         <span class="text-muted">Not disbursed</span>
                                         {% endif %}
@@ -343,11 +343,11 @@
                     
                     <div class="mb-3">
                         <label class="form-label">Monthly Payment Due</label>
-                        <h4 id="monthlyPayment" class="text-primary">₦0.00</h4>
+                        <h4 id="monthlyPayment" class="text-primary">{{ cur_symbol() }}0.00</h4>
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label">Payment Amount (₦)</label>
+                        <label class="form-label">Payment Amount ({{ cur_symbol() }})</label>
                         <input type="number" class="form-control" id="paymentAmount" 
                                min="100" step="100" required>
                     </div>
@@ -409,7 +409,7 @@ let currentLoanId = null;
 function makePayment(loanId, monthlyAmount) {
     currentLoanId = loanId;
     document.getElementById('paymentLoanId').value = loanId;
-    document.getElementById('monthlyPayment').textContent = '₦' + monthlyAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
+    document.getElementById('monthlyPayment').textContent = '{{ cur_symbol() }}' + monthlyAmount.toLocaleString(undefined, {minimumFractionDigits: 2});
     document.getElementById('paymentAmount').value = monthlyAmount;
     
     new bootstrap.Modal(document.getElementById('paymentModal')).show();

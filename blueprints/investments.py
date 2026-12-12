@@ -7,6 +7,7 @@ from flask_login import login_required, current_user
 from database import get_db
 from utils import finite_float, role_required, audit
 from ledger import post_journal_required, get_default_cash_account, INVESTMENTS as ACCT_INVESTMENTS
+from money import cur_symbol
 
 investments = Blueprint('investments', __name__)
 
@@ -73,7 +74,7 @@ def add_investment():
                created_by=current_user.id)
             db.commit()
             audit(db, 'ADD_INVESTMENT', 'investments',
-                  f"Added investment {investment_number} – {name} ₦{amount:,.2f}")
+                  f"Added investment {investment_number} – {name} {cur_symbol()}{amount:,.2f}")
             flash(f'Investment "{name}" added successfully! Reference: {investment_number}', 'success')
             return redirect(url_for('investments.investments_list'))
 

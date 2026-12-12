@@ -55,6 +55,7 @@ from asset_documents import update_asset_documents
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_documents import ensure_asset_documents
 from asset_fulfilment import activate_delivered_asset
+from money import cur_code
 
 mobile_api = Blueprint('mobile_api', __name__)
 
@@ -785,6 +786,7 @@ def mobile_v1_dashboard():
     asset_campaigns = _mobile_asset_campaigns(db)
     return jsonify({
         'success': True,
+        'currency': cur_code(),
         'member': _member_summary(member, db),
         'summary': {
             'unread_notifications': int(unread or 0),
@@ -1399,13 +1401,13 @@ def mobile_apply_loan():
 
         savings_balance = member_savings_balance(db, member['id'])
         if savings_balance < 50000:
-            return jsonify({'success': False, 'error': 'Minimum savings of NGN 50,000 required.'}), 400
+            return jsonify({'success': False, 'error': f'Minimum savings of {cur_code()} 50,000 required.'}), 400
         if has_unpaid_loan_of_type(db, member['id'], purpose):
             return jsonify({'success': False, 'error': f'You have an unpaid {purpose} loan. Repay it fully before applying for another {purpose} loan. Other loan types can be submitted for approval.'}), 409
         max_loan = loan_limits.eligible_amount(db, savings_balance, purpose)
         if amount > max_loan:
             return jsonify({'success': False,
-                            'error': f'Maximum loan amount is NGN {max_loan:,.2f}.'}), 400
+                            'error': f'Maximum loan amount is {cur_code()} {max_loan:,.2f}.'}), 400
 
         required_g = lw.guarantors_required(db)
         if len(guarantor_ids) < required_g:
@@ -1474,12 +1476,12 @@ def mobile_apply_loan():
             if guarantor['email']:
                 notify_member(db, guarantor['email'], 'Guarantor Request',
                               f"{member['first_name']} {member['last_name']} asked you to guarantee "
-                              f"a NGN {amount:,.2f} loan. Please review and respond.",
+                              f"a {cur_code()} {amount:,.2f} loan. Please review and respond.",
                               'warning', '/my-guarantor-requests')
                 send_guarantor_request_email(guarantor['email'], guarantor, member, loan_number, amount)
 
         audit(db, 'MOBILE_LOAN_APPLICATION', 'loans',
-              f"Member {member['id']} applied for NGN {amount:,.2f} {purpose} loan - {loan_number}")
+              f"Member {member['id']} applied for {cur_code()} {amount:,.2f} {purpose} loan - {loan_number}")
         db.commit()
         # Log the request and alert the President, Treasurer, General Secretary
         # and exco right now — with the full application attached as a PDF.
@@ -1656,6 +1658,7 @@ def mobile_tenant():
         'success': True,
         'coop_name': coop_name,
         'coop_short_name': _setting('coop_short_name', coop_name),
+        'currency': cur_code(),
         'logo': _setting('coop_logo', ''),
     })
 

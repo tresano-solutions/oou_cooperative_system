@@ -56,7 +56,7 @@
             <div class="card stat-card" style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
                 <div class="card-body">
                     <h6 class="text-white-50">Total Savings</h6>
-                    <h2 class="text-white mb-0">₦{{ "{:,.0f}".format(members|sum(attribute='total_savings')|default(0)) }}</h2>
+                    <h2 class="text-white mb-0">{{ cur_symbol() }}{{ "{:,.0f}".format(members|sum(attribute='total_savings')|default(0)) }}</h2>
                     <small class="text-white-50">All time</small>
                     <i class="fas fa-piggy-bank"></i>
                 </div>
@@ -213,13 +213,13 @@
                     </div>
                     
                     <div class="mb-3">
-                        <label class="form-label fw-bold">Amount (₦)</label>
+                        <label class="form-label fw-bold">Amount ({{ cur_symbol() }})</label>
                         <div class="input-group">
-                            <span class="input-group-text">₦</span>
+                            <span class="input-group-text">{{ cur_symbol() }}</span>
                             <input type="number" class="form-control" name="amount" id="savings_amount"
                                    min="5000" step="100" value="5000" required>
                         </div>
-                        <small class="text-muted">Minimum: ₦5,000 (Bye-laws 8.2.2)</small>
+                        <small class="text-muted">Minimum: {{ cur_symbol() }}5,000 (Bye-laws 8.2.2)</small>
                     </div>
                     
                     <div class="mb-3">
@@ -252,7 +252,7 @@
                     
                     <div class="alert alert-info" id="lateFeeAlert">
                         <i class="fas fa-info-circle"></i>
-                        <strong>Note:</strong> A 10% late fee (<span id="lateFeeAmount">₦0</span>) will be applied if payment is after the 10th.
+                        <strong>Note:</strong> A 10% late fee (<span id="lateFeeAmount">{{ cur_symbol() }}0</span>) will be applied if payment is after the 10th.
                     </div>
                     
                     <div class="alert alert-success d-none" id="receiptAlert">
@@ -336,7 +336,7 @@ function showSavingsModal(memberId, memberName) {
     amountInput.addEventListener('input', function() {
         const amount = parseFloat(this.value) || 0;
         const lateFee = amount * 0.10;
-        lateFeeSpan.textContent = '₦' + lateFee.toLocaleString(undefined, {minimumFractionDigits: 2});
+        lateFeeSpan.textContent = '{{ cur_symbol() }}' + lateFee.toLocaleString(undefined, {minimumFractionDigits: 2});
     });
     
     // Trigger initial calculation
@@ -397,16 +397,16 @@ function quickViewMember(memberId) {
                                 </tr>
                                 <tr>
                                     <th>Total Savings:</th>
-                                    <td>₦${data.total_savings?.toLocaleString() || '0'}</td>
+                                    <td>{{ cur_symbol() }}${data.total_savings?.toLocaleString() || '0'}</td>
                                 </tr>
                                 <tr>
                                     <th>Maximum across loan types:</th>
-                                    <td>₦${data.max_loan?.toLocaleString() || '0'}</td>
+                                    <td>{{ cur_symbol() }}${data.max_loan?.toLocaleString() || '0'}</td>
                                 </tr>
                                 ${Object.entries(data.loan_type_limits || {}).map(([name, limit]) => `
                                 <tr>
                                     <th>${name}:</th>
-                                    <td>₦${Number(limit.eligible_amount).toLocaleString()} / ${Number(limit.max_tenure_months)} months</td>
+                                    <td>{{ cur_symbol() }}${Number(limit.eligible_amount).toLocaleString()} / ${Number(limit.max_tenure_months)} months</td>
                                 </tr>`).join('')}
                             </table>
                         </div>
@@ -458,7 +458,7 @@ document.getElementById('savingsForm')?.addEventListener('submit', function(e) {
     const amount = document.getElementById('savings_amount').value;
     if (amount < 5000) {
         e.preventDefault();
-        alert('Minimum savings amount is ₦5,000');
+        alert('Minimum savings amount is {{ cur_symbol() }}5,000');
     }
 });
 </script>

@@ -21,6 +21,7 @@ from crypto import encrypt_field
 from database import get_db
 from utils import role_required, audit, member_prefix, share_capital_split
 from ledger import get_accounts, post_journal, account_exists, ACCUM_SURPLUS
+from money import cur_symbol
 
 migration = Blueprint('migration', __name__, url_prefix='/migration')
 
@@ -237,7 +238,7 @@ def import_opening():
             # unless the admin supplied that account explicitly (then require exact).
             if abs(net) > 0.01:
                 if any(l['account'] == ACCUM_SURPLUS for l in lines):
-                    flash(f'Opening balances are out of balance by ₦{abs(net):,.2f}. '
+                    flash(f'Opening balances are out of balance by {cur_symbol()}{abs(net):,.2f}. '
                           f'Adjust the figures so total debits equal total credits.', 'danger')
                     return redirect(request.url)
                 if net > 0:

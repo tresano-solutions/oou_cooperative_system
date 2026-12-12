@@ -168,7 +168,7 @@ function downloadCard(cardId) {
 function requestNewCard() {
     Swal.fire({
         title: 'Request New Card',
-        text: 'Request a new membership card? A fee of ₦2,000 will be charged.',
+        text: 'Request a new membership card? A fee of {{ cur_symbol() }}2,000 will be charged.',
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Yes, request',

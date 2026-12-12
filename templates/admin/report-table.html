@@ -30,7 +30,7 @@
 
 {% macro total_value(value) -%}
   {% if value is number %}
-    NGN {{ "{:,.2f}".format(value) }}
+    {{ cur_code() }} {{ "{:,.2f}".format(value) }}
   {% else %}
     {{ value }}
   {% endif %}

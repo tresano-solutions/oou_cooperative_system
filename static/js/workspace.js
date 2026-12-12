@@ -79,7 +79,8 @@
         table.querySelectorAll('[aria-sort]').forEach(h => h.setAttribute('aria-sort', 'none'));
         th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
         const value = r => (r.cells[col]?.textContent || '').trim();
-        const number = s => /^[₦$£€\s\d,.()-]+$/.test(s) ? Number(s.replace(/[₦$£€\s,]/g, '').replace(/^\((.*)\)$/, '-$1')) : NaN;
+        const symbol = (document.querySelector('meta[name="currency-symbol"]')?.content || '').trim();
+        const number = s => { const t = symbol ? s.replaceAll(symbol, '') : s; return /^[₦$£€\s\d,.()-]+$/.test(t) ? Number(t.replace(/[₦$£€\s,]/g, '').replace(/^\((.*)\)$/, '-$1')) : NaN; };
         rows.sort((a,b) => { const x=value(a), y=value(b), nx=number(x), ny=number(y); return (Number.isFinite(nx)&&Number.isFinite(ny) ? nx-ny : x.localeCompare(y,undefined,{numeric:true}))*(asc?1:-1); });
         rows.forEach(r => body.append(r));
       };

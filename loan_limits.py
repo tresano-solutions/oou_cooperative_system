@@ -1,5 +1,6 @@
 """Application limits shared by officer, member portal and mobile routes."""
 from decimal import Decimal, InvalidOperation
+from money import cur_symbol
 
 LOAN_TYPES = {
     'Regular': 'regular', 'Housing': 'housing', 'Emergency': 'emergency',
@@ -183,5 +184,5 @@ def eligibility_note(db, savings_balance):
     times = multiplier(db)
     times_text = f'{times:g}× savings'
     if cap and round(float(savings_balance or 0) * times, 2) > cap:
-        return f'Capped at ₦{cap:,.2f} by the cooperative, which is below {times_text}.'
+        return f'Capped at {cur_symbol()}{cap:,.2f} by the cooperative, which is below {times_text}.'
     return f'{times_text}.'

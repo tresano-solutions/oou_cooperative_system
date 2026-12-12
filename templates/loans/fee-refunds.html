@@ -33,14 +33,14 @@
     <div class="col-md-4">
       <div class="card h-100"><div class="card-body">
         <div class="text-muted small">Still to refund</div>
-        <div class="h3 mb-0">&#8358;{{ "{:,.2f}".format(total_pending) }}</div>
+        <div class="h3 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(total_pending) }}</div>
         <small class="text-muted">across {{ pending|length }} loan(s)</small>
       </div></div>
     </div>
     <div class="col-md-4">
       <div class="card h-100"><div class="card-body">
         <div class="text-muted small">Already refunded</div>
-        <div class="h3 mb-0">&#8358;{{ "{:,.2f}".format(total_done) }}</div>
+        <div class="h3 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(total_done) }}</div>
         <small class="text-muted">{{ done|length }} loan(s)</small>
       </div></div>
     </div>
@@ -106,10 +106,10 @@
               <td class="small">{{ p.member_name }}
                 <span class="text-muted">({{ p.member_number }})</span></td>
               <td class="small font-monospace">{{ p.loan_number }}</td>
-              <td class="text-end small">&#8358;{{ "{:,.2f}".format(p.loan_amount) }}</td>
-              <td class="text-end small text-muted">&#8358;{{ "{:,.2f}".format(p.disbursed) }}</td>
-              <td class="text-end small">&#8358;{{ "{:,.2f}".format(p.should_have_been) }}</td>
-              <td class="text-end fw-semibold">&#8358;{{ "{:,.2f}".format(p.fee) }}</td>
+              <td class="text-end small">{{ cur_symbol() }}{{ "{:,.2f}".format(p.loan_amount) }}</td>
+              <td class="text-end small text-muted">{{ cur_symbol() }}{{ "{:,.2f}".format(p.disbursed) }}</td>
+              <td class="text-end small">{{ cur_symbol() }}{{ "{:,.2f}".format(p.should_have_been) }}</td>
+              <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(p.fee) }}</td>
               <td class="small">
                 {% if p.has_bank %}
                   {{ p.bank_name }}<br>
@@ -125,7 +125,7 @@
           <tfoot>
             <tr class="table-light">
               <th colspan="6" class="text-end">Total to refund</th>
-              <th class="text-end">&#8358;{{ "{:,.2f}".format(total_pending) }}</th>
+              <th class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(total_pending) }}</th>
               <th colspan="2"></th>
             </tr>
           </tfoot>
@@ -162,7 +162,7 @@
               <td class="small">{{ d.first_name }} {{ d.last_name }}
                 <span class="text-muted">({{ d.member_number }})</span></td>
               <td class="small font-monospace">{{ d.loan_number }}</td>
-              <td class="text-end">&#8358;{{ "{:,.2f}".format(d.amount or 0) }}</td>
+              <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.amount or 0) }}</td>
               <td class="small">{{ d.bank_account or '—' }}</td>
               <td class="small text-nowrap">{{ d.created_at | fmtdt }}</td>
             </tr>

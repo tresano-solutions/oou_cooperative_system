@@ -15,7 +15,7 @@
             <div class="card bg-primary text-white">
                 <div class="card-body">
                     <h6>Total Assets</h6>
-                    <h4>₦{{ "{:,.0f}".format(total_assets) }}</h4>
+                    <h4>{{ cur_symbol() }}{{ "{:,.0f}".format(total_assets) }}</h4>
                     <small>↑ 12% from last year</small>
                 </div>
             </div>
@@ -25,7 +25,7 @@
             <div class="card bg-success text-white">
                 <div class="card-body">
                     <h6>Loan Portfolio</h6>
-                    <h4>₦{{ "{:,.0f}".format(loan_portfolio) }}</h4>
+                    <h4>{{ cur_symbol() }}{{ "{:,.0f}".format(loan_portfolio) }}</h4>
                     <small>{{ loan_count }} active loans</small>
                 </div>
             </div>
@@ -35,7 +35,7 @@
             <div class="card bg-info text-white">
                 <div class="card-body">
                     <h6>Member Equity</h6>
-                    <h4>₦{{ "{:,.0f}".format(member_equity) }}</h4>
+                    <h4>{{ cur_symbol() }}{{ "{:,.0f}".format(member_equity) }}</h4>
                     <small>{{ member_count }} members</small>
                 </div>
             </div>

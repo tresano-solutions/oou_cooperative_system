@@ -19,6 +19,7 @@ from security import generate_account_setup_token
 import portal_access
 from utils import (role_required, validate_image, audit, notify_member,
                    member_prefix, coop_name, parse_member_joined)
+from money import cur_symbol
 
 members = Blueprint('members', __name__)
 
@@ -666,7 +667,7 @@ def export_members():
             m['address'] or '',
             m['occupation'] or '',
             m['status'],
-            f"₦{m['total_savings']:,.2f}" if m['total_savings'] else '₦0.00',
+            f"{cur_symbol()}{m['total_savings']:,.2f}" if m['total_savings'] else f'{cur_symbol()}0.00',
             m['date_joined'][:10] if m['date_joined'] else '',
         ])
 
@@ -768,13 +769,13 @@ def savings_request_act(req_id):
                    (getattr(current_user, 'id', None), reviewer, now, comment, req_id))
         db.commit()
         audit(db, 'SAVINGS_CHANGE_APPROVED', 'members',
-              f"Member {req['member_id']} monthly savings set to ₦{req['requested_amount']:,.2f}")
+              f"Member {req['member_id']} monthly savings set to {cur_symbol()}{req['requested_amount']:,.2f}")
         audit(db, 'CHANGE_MONTHLY_SAVINGS', 'members',
               f'Member {req["member_id"]}: monthly savings changed through request {req_id}',
               json.dumps(dict(member_id=req['member_id'], before=previous,
                               after=req['requested_amount'], request_id=req_id), default=str))
         msg = (f"Your request to change your monthly savings to "
-               f"₦{req['requested_amount']:,.2f} has been approved and now takes effect.")
+               f"{cur_symbol()}{req['requested_amount']:,.2f} has been approved and now takes effect.")
         notify_member(db, req['email'], 'Savings Change Approved', msg,
                       notification_type='success', action_url=url_for('portal.member_portal'))
         if req['email']:
@@ -793,7 +794,7 @@ def savings_request_act(req_id):
         audit(db, 'SAVINGS_CHANGE_REJECTED', 'members',
               f"Member {req['member_id']} savings-change request rejected")
         msg = (f"Your request to change your monthly savings to "
-               f"₦{req['requested_amount']:,.2f} was not approved.")
+               f"{cur_symbol()}{req['requested_amount']:,.2f} was not approved.")
         notify_member(db, req['email'], 'Savings Change Not Approved',
                       msg + (f" Reason: {comment}" if comment else ""),
                       notification_type='warning', action_url=url_for('portal.member_portal'))

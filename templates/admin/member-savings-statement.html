@@ -56,7 +56,7 @@
         <div class="col-md-6 text-md-end">
           <div><strong>Generated:</strong> {{ generated_on|fmtdt('%d %b %Y %H:%M') }}</div>
           <div><strong>Period:</strong> {{ from_date or 'Inception' }} to {{ to_date or 'Today' }}</div>
-          <div><strong>Closing Balance:</strong> &#8358;{{ "{:,.2f}".format(closing_balance) }}</div>
+          <div><strong>Closing Balance:</strong> {{ cur_symbol() }}{{ "{:,.2f}".format(closing_balance) }}</div>
         </div>
       </div>
     </div>
@@ -88,25 +88,25 @@
     <div class="col-md-3">
       <div class="card"><div class="card-body">
         <div class="small text-muted">Opening Balance</div>
-        <div class="h5 mb-0">&#8358;{{ "{:,.2f}".format(opening_balance) }}</div>
+        <div class="h5 mb-0">{{ cur_symbol() }}{{ "{:,.2f}".format(opening_balance) }}</div>
       </div></div>
     </div>
     <div class="col-md-3">
       <div class="card"><div class="card-body">
         <div class="small text-muted">Savings Contributions</div>
-        <div class="h5 mb-0 text-success">&#8358;{{ "{:,.2f}".format(total_principal) }}</div>
+        <div class="h5 mb-0 text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(total_principal) }}</div>
       </div></div>
     </div>
     <div class="col-md-3">
       <div class="card"><div class="card-body">
         <div class="small text-muted">Late Fees</div>
-        <div class="h5 mb-0 text-warning">&#8358;{{ "{:,.2f}".format(total_late_fees) }}</div>
+        <div class="h5 mb-0 text-warning">{{ cur_symbol() }}{{ "{:,.2f}".format(total_late_fees) }}</div>
       </div></div>
     </div>
     <div class="col-md-3">
       <div class="card"><div class="card-body">
         <div class="small text-muted">Closing Balance</div>
-        <div class="h5 mb-0 text-success">&#8358;{{ "{:,.2f}".format(closing_balance) }}</div>
+        <div class="h5 mb-0 text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(closing_balance) }}</div>
       </div></div>
     </div>
   </div>
@@ -141,10 +141,10 @@
             <td class="font-monospace small">{{ s.receipt_number or s.reference or ('SAV-%06d' % s.id) }}</td>
             <td>{{ (s.payment_type or 'monthly')|replace('_', ' ')|title }}</td>
             <td>{{ (s.payment_method or 'cash')|replace('_', ' ')|title }}</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(s.principal_amount) }}</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(s.late_fee or 0) }}</td>
-            <td class="text-end fw-semibold">&#8358;{{ "{:,.2f}".format(s.amount or 0) }}</td>
-            <td class="text-end running-balance">&#8358;{{ "{:,.2f}".format(s.running_balance) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(s.principal_amount) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(s.late_fee or 0) }}</td>
+            <td class="text-end fw-semibold">{{ cur_symbol() }}{{ "{:,.2f}".format(s.amount or 0) }}</td>
+            <td class="text-end running-balance">{{ cur_symbol() }}{{ "{:,.2f}".format(s.running_balance) }}</td>
           </tr>
           {% else %}
           <tr>
@@ -155,10 +155,10 @@
         <tfoot class="table-secondary fw-bold">
           <tr>
             <td colspan="6">Totals</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(total_principal) }}</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(total_late_fees) }}</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(total_paid) }}</td>
-            <td class="text-end">&#8358;{{ "{:,.2f}".format(closing_balance) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(total_principal) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(total_late_fees) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(total_paid) }}</td>
+            <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(closing_balance) }}</td>
           </tr>
         </tfoot>
       </table>

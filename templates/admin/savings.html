@@ -29,7 +29,7 @@
                     <span class="metric-icon me-3" style="background:rgba(37,99,235,.12);color:#2563eb;"><i class="fas fa-piggy-bank"></i></span>
                     <div>
                         <div class="metric-label">Total Savings</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(total_savings) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(total_savings) }}</div>
                     </div>
                 </div>
             </div>
@@ -40,7 +40,7 @@
                     <span class="metric-icon me-3" style="background:rgba(16,185,129,.14);color:#059669;"><i class="fas fa-calendar-check"></i></span>
                     <div>
                         <div class="metric-label">This Month</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(savings|selectattr('month', 'equalto', now().strftime('%Y-%m'))|sum(attribute='amount')) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(savings|selectattr('month', 'equalto', now().strftime('%Y-%m'))|sum(attribute='amount')) }}</div>
                     </div>
                 </div>
             </div>
@@ -51,7 +51,7 @@
                     <span class="metric-icon me-3" style="background:rgba(220,38,38,.12);color:#dc2626;"><i class="fas fa-exclamation-triangle"></i></span>
                     <div>
                         <div class="metric-label">Late Fees Collected</div>
-                        <div class="metric-value">₦{{ "{:,.2f}".format(savings|sum(attribute='late_fee')) }}</div>
+                        <div class="metric-value">{{ cur_symbol() }}{{ "{:,.2f}".format(savings|sum(attribute='late_fee')) }}</div>
                     </div>
                 </div>
             </div>
@@ -85,8 +85,8 @@
                         </td>
                         <td>{{ batch.source_file or '-' }}</td>
                         <td>{{ batch.row_count }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(batch.total_amount) }}</td>
-                        <td class="text-end">&#8358;{{ "{:,.2f}".format(batch.total_late_fee) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_amount) }}</td>
+                        <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(batch.total_late_fee) }}</td>
                         <td>{{ batch.last_date|string|truncate(10, True, '') }}</td>
                     </tr>
                     {% endfor %}
@@ -143,16 +143,16 @@
                                 -
                                 {% endif %}
                             </td>
-                            <td>₦{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
+                            <td>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
                             <td>{{ saving.month }}</td>
                             <td>
                                 {% if saving.late_fee > 0 %}
-                                <span class="text-danger">₦{{ "{:,.2f}".format(saving.late_fee) }}</span>
+                                <span class="text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(saving.late_fee) }}</span>
                                 {% else %}
                                 -
                                 {% endif %}
                             </td>
-                            <td><strong>₦{{ "{:,.2f}".format(saving.amount) }}</strong></td>
+                            <td><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}</strong></td>
                             <td>{{ saving.date[:10] }}</td>
                             <td>
                                 {% if saving.late_fee > 0 %}
@@ -167,10 +167,10 @@
                     <tfoot>
                         <tr class="table-primary">
                             <th colspan="3">Totals</th>
-                            <th>₦{{ "{:,.2f}".format(savings|sum(attribute='amount') - savings|sum(attribute='late_fee')) }}</th>
+                            <th>{{ cur_symbol() }}{{ "{:,.2f}".format(savings|sum(attribute='amount') - savings|sum(attribute='late_fee')) }}</th>
                             <th></th>
-                            <th>₦{{ "{:,.2f}".format(savings|sum(attribute='late_fee')) }}</th>
-                            <th>₦{{ "{:,.2f}".format(savings|sum(attribute='amount')) }}</th>
+                            <th>{{ cur_symbol() }}{{ "{:,.2f}".format(savings|sum(attribute='late_fee')) }}</th>
+                            <th>{{ cur_symbol() }}{{ "{:,.2f}".format(savings|sum(attribute='amount')) }}</th>
                             <th colspan="2"></th>
                         </tr>
                     </tfoot>
@@ -253,7 +253,7 @@ new Chart(ctx, {
                 beginAtZero: true,
                 ticks: {
                     callback: function(value) {
-                        return '₦' + value.toLocaleString();
+                        return '{{ cur_symbol() }}' + value.toLocaleString();
                     }
                 }
             }

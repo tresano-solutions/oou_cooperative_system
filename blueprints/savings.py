@@ -22,6 +22,7 @@ from ledger import (post_journal_required, get_default_cash_account, resolve_cas
                     get_postable_cash_accounts,
                     PeriodLockedError, MEMBER_DEPOSITS, FEE_INCOME, SHARE_CAPITAL,
                     get_accounts, account_exists, ACCUM_SURPLUS)
+from money import cur_symbol
 
 savings = Blueprint('savings', __name__)
 
@@ -419,7 +420,7 @@ def salary_upload():
                     if member['email']:
                         notify_member(
                             db, member['email'], 'Salary Savings Recorded',
-                            f"Salary savings of ₦{amount:,.2f} was recorded for {row_month}. "
+                            f"Salary savings of {cur_symbol()}{amount:,.2f} was recorded for {row_month}. "
                             f"Receipt: {receipt_number}.",
                             notification_type='info', action_url='/my-savings',
                         )
@@ -469,7 +470,7 @@ def add_saving():
     notes         = request.form.get('notes', '').strip() or None
 
     if amount < 5000:
-        flash(f'Minimum savings amount is ₦5,000. You entered ₦{amount:,.2f}', 'danger')
+        flash(f'Minimum savings amount is {cur_symbol()}5,000. You entered {cur_symbol()}{amount:,.2f}', 'danger')
         return redirect(url_for('members.member_details', member_id=member_id))
 
     db = get_db()
@@ -494,7 +495,7 @@ def add_saving():
         # inflate the member's savings balance.
         if payment_type in ('monthly', 'salary') and today.day > 10:
             late_fee = round(amount * 0.10, 2)
-            flash(f'Late payment: 10% fee of ₦{late_fee:,.2f} applied.', 'info')
+            flash(f'Late payment: 10% fee of {cur_symbol()}{late_fee:,.2f} applied.', 'info')
         else:
             late_fee = 0
 
@@ -549,21 +550,21 @@ def add_saving():
         saving_id = sav_id   # the savings row id (captured above, before GL posting)
         member    = db.execute('SELECT * FROM members WHERE id = ?', (member_id,)).fetchone()
         new_saving = db.execute('SELECT * FROM savings WHERE id = ?', (saving_id,)).fetchone()
-        share_note = f" (₦{deposit_amount:,.2f} to savings, ₦{share_amount:,.2f} to share capital)" if share_amount else ""
+        share_note = f" ({cur_symbol()}{deposit_amount:,.2f} to savings, {cur_symbol()}{share_amount:,.2f} to share capital)" if share_amount else ""
         if member and member['email']:
             send_payment_confirmation_email(member['email'], member, new_saving)
-            fee_note = f" (plus ₦{late_fee:,.2f} late fee)" if late_fee else ""
+            fee_note = f" (plus {cur_symbol()}{late_fee:,.2f} late fee)" if late_fee else ""
             notify_member(db, member['email'],
                           'Savings Payment Confirmed',
-                          f"₦{amount:,.2f} {payment_type} contribution recorded for "
+                          f"{cur_symbol()}{amount:,.2f} {payment_type} contribution recorded for "
                           f"{month}{share_note}{fee_note}. Receipt: {receipt_number}.",
                           notification_type='info',
                           action_url='/my-savings')
 
         audit(db, 'ADD_SAVING', 'savings',
-              f"Recorded ₦{amount:,.2f} {payment_type} contribution for member ID {member_id}, "
+              f"Recorded {cur_symbol()}{amount:,.2f} {payment_type} contribution for member ID {member_id}, "
               f"receipt {receipt_number}; bank account {cash_account}{share_note}")
-        flash(f'Contribution of ₦{amount:,.2f} recorded{share_note}. Receipt: {receipt_number}', 'success')
+        flash(f'Contribution of {cur_symbol()}{amount:,.2f} recorded{share_note}. Receipt: {receipt_number}', 'success')
 
     except Exception as e:
         db.rollback()
@@ -650,7 +651,7 @@ def adjust_saving():
     balance = member_savings_balance(db, member_id)
     if balance + amount < -0.005:
         flash(f'That adjustment would take {member["first_name"]} {member["last_name"]} to '
-              f'a negative balance (₦{balance:,.2f} + ₦{amount:,.2f}). Reduce the amount.', 'danger')
+              f'a negative balance ({cur_symbol()}{balance:,.2f} + {cur_symbol()}{amount:,.2f}). Reduce the amount.', 'danger')
         return back
 
     # The other side of the correction. The app cannot know which account was
@@ -701,9 +702,9 @@ def adjust_saving():
         db.commit()
         audit(db, 'SAVINGS_ADJUSTMENT', 'savings',
               f'Adjusted savings for {member["member_number"]} {member["first_name"]} '
-              f'{member["last_name"]} by ₦{amount:,.2f} ({reason}); receipt {receipt}')
-        flash(f'Savings adjusted by ₦{amount:,.2f} for {member["first_name"]} '
-              f'{member["last_name"]}. New balance: ₦{balance + amount:,.2f}. '
+              f'{member["last_name"]} by {cur_symbol()}{amount:,.2f} ({reason}); receipt {receipt}')
+        flash(f'Savings adjusted by {cur_symbol()}{amount:,.2f} for {member["first_name"]} '
+              f'{member["last_name"]}. New balance: {cur_symbol()}{balance + amount:,.2f}. '
               f'Reference: {receipt}', 'success')
     except Exception as e:
         db.rollback()
@@ -728,7 +729,7 @@ def record_payout():
         (member_id,)).fetchone()[0] or 0
     if float(outstanding) > 0.005:
         flash(f'Payout blocked: {member["first_name"]} {member["last_name"]} still has an '
-              f'outstanding loan balance of ₦{float(outstanding):,.2f}. The loan must be '
+              f'outstanding loan balance of {cur_symbol()}{float(outstanding):,.2f}. The loan must be '
               f'cleared before any savings can be paid out.', 'danger')
         return back
 
@@ -743,7 +744,7 @@ def record_payout():
         flash('Payout amount must be greater than zero.', 'danger')
         return back
     if amount > balance + 0.005:
-        flash(f'Payout (₦{amount:,.2f}) exceeds the savings balance (₦{balance:,.2f}).', 'danger')
+        flash(f'Payout ({cur_symbol()}{amount:,.2f}) exceeds the savings balance ({cur_symbol()}{balance:,.2f}).', 'danger')
         return back
 
     reason = request.form.get('reason', '').strip()
@@ -803,9 +804,9 @@ def record_payout():
 
         db.commit()
         audit(db, 'SAVINGS_PAYOUT', 'savings',
-              f'Paid out ₦{amount:,.2f} to {member["member_number"]} '
+              f'Paid out {cur_symbol()}{amount:,.2f} to {member["member_number"]} '
               f'{member["first_name"]} {member["last_name"]} ({reason}); receipt {receipt}')
-        flash(f'Payout of ₦{amount:,.2f} recorded for {member["first_name"]} '
+        flash(f'Payout of {cur_symbol()}{amount:,.2f} recorded for {member["first_name"]} '
               f'{member["last_name"]}. Receipt: {receipt}', 'success')
     except Exception as e:
         db.rollback()

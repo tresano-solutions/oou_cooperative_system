@@ -100,17 +100,17 @@
                             <table class="table table-striped">
                                 <tr>
                                     <th>Monthly Contribution:</th>
-                                    <td class="text-end">₦{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
+                                    <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount - saving.late_fee) }}</td>
                                 </tr>
                                 {% if saving.late_fee > 0 %}
                                 <tr>
                                     <th>Late Payment Fee (10%):</th>
-                                    <td class="text-end text-danger">₦{{ "{:,.2f}".format(saving.late_fee) }}</td>
+                                    <td class="text-end text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(saving.late_fee) }}</td>
                                 </tr>
                                 {% endif %}
                                 <tr class="table-primary">
                                     <th><strong>TOTAL PAID:</strong></th>
-                                    <td class="text-end"><strong>₦{{ "{:,.2f}".format(saving.amount) }}</strong></td>
+                                    <td class="text-end"><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}</strong></td>
                                 </tr>
                             </table>
                         </div>
@@ -121,7 +121,7 @@
                         <div class="col-12">
                             <p><strong>Amount in Words:</strong></p>
                             <p class="border p-2 rounded bg-light">
-                                {{ amount_in_words }} Naira Only
+                                {{ amount_in_words }} {{ cur_word() }} Only
                             </p>
                         </div>
                     </div>
@@ -222,10 +222,10 @@
                 <div class="card-body">
                     <div class="text-center">
                         <h6>Before this transaction</h6>
-                        <h4>₦{{ "{:,.2f}".format(before_balance) }}</h4>
+                        <h4>{{ cur_symbol() }}{{ "{:,.2f}".format(before_balance) }}</h4>
                         <i class="fas fa-arrow-down text-success my-2"></i>
                         <h6>After this transaction</h6>
-                        <h3 class="text-primary">₦{{ "{:,.2f}".format(after_balance) }}</h3>
+                        <h3 class="text-primary">{{ cur_symbol() }}{{ "{:,.2f}".format(after_balance) }}</h3>
                     </div>
                 </div>
             </div>
@@ -246,7 +246,7 @@
                                     <p class="mb-0">{{ trans.month }}</p>
                                 </div>
                                 <div class="text-end">
-                                    <strong>₦{{ "{:,.2f}".format(trans.amount) }}</strong>
+                                    <strong>{{ cur_symbol() }}{{ "{:,.2f}".format(trans.amount) }}</strong>
                                     <br>
                                     <small class="text-{{ 'warning' if trans.late_fee > 0 else 'success' }}">
                                         {{ 'Late' if trans.late_fee > 0 else 'On Time' }}
@@ -281,7 +281,7 @@ function shareReceipt() {
     if (navigator.share) {
         navigator.share({
             title: 'Savings Receipt',
-            text: 'Receipt #{{ saving.receipt_number }} for ₦{{ "{:,.2f}".format(saving.amount) }}',
+            text: 'Receipt #{{ saving.receipt_number }} for {{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}',
             url: window.location.href
         });
     } else {
@@ -291,7 +291,7 @@ function shareReceipt() {
 
 // Email Receipt
 function emailReceipt() {
-    window.location.href = 'mailto:?subject=Savings Receipt&body=Receipt #{{ saving.receipt_number }} - ₦{{ "{:,.2f}".format(saving.amount) }}%0A%0AView online: {{ url_for('portal.saving_detail', saving_id=saving.id, _external=True) }}';
+    window.location.href = 'mailto:?subject=Savings Receipt&body=Receipt #{{ saving.receipt_number }} - {{ cur_symbol() }}{{ "{:,.2f}".format(saving.amount) }}%0A%0AView online: {{ url_for('portal.saving_detail', saving_id=saving.id, _external=True) }}';
 }
 
 // Verify Receipt

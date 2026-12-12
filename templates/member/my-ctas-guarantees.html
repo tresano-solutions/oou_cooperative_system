@@ -16,7 +16,7 @@
     Guaranteeing another member commits <strong>your own savings and share capital</strong>. If they
     leave the cooperative still owing, the cooperative may recover the amount you guaranteed from
     your balances — but only after everything belonging to them has been used first.
-    You can back at most <strong>&#8358;{{ '{:,.2f}'.format(capacity) }}</strong> at the moment.
+    You can back at most <strong>{{ cur_symbol() }}{{ '{:,.2f}'.format(capacity) }}</strong> at the moment.
   </div>
 
   <div class="card">
@@ -40,9 +40,9 @@
             </td>
             <td>
               {{ r.cycle_name }}
-              <div class="small text-muted">Target &#8358;{{ '{:,.2f}'.format(r.target_amount or 0) }}</div>
+              <div class="small text-muted">Target {{ cur_symbol() }}{{ '{:,.2f}'.format(r.target_amount or 0) }}</div>
             </td>
-            <td class="text-end fw-semibold">&#8358;{{ '{:,.2f}'.format(r.amount or 0) }}</td>
+            <td class="text-end fw-semibold">{{ cur_symbol() }}{{ '{:,.2f}'.format(r.amount or 0) }}</td>
             <td>
               {% if r.status == 'pending' %}
                 <span class="badge bg-warning text-dark"><i class="fas fa-clock"></i> Awaiting you</span>
@@ -50,7 +50,7 @@
                 <span class="badge bg-success"><i class="fas fa-check"></i> Accepted</span>
               {% elif r.status == 'called' %}
                 <span class="badge bg-danger"><i class="fas fa-exclamation-circle"></i> Called</span>
-                <div class="small text-muted">&#8358;{{ '{:,.2f}'.format(r.recovered_amount or 0) }} recovered</div>
+                <div class="small text-muted">{{ cur_symbol() }}{{ '{:,.2f}'.format(r.recovered_amount or 0) }} recovered</div>
                 {% if r.called_reference %}
                 <div class="small text-muted">Authorised: {{ r.called_reference }}</div>
                 {% endif %}
@@ -98,7 +98,7 @@
         </div>
         <div class="modal-body">
           <p class="mb-3">
-            You are agreeing to back <strong>&#8358;{{ '{:,.2f}'.format(r.amount or 0) }}</strong> of
+            You are agreeing to back <strong>{{ cur_symbol() }}{{ '{:,.2f}'.format(r.amount or 0) }}</strong> of
             {{ r.applicant_name }}'s target advance in {{ r.cycle_name }}.
           </p>
           <ul class="small text-muted">

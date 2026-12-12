@@ -3,7 +3,8 @@
   if (!form) return;
   const get=id=>document.getElementById(id);
   const kind=get('kind'), purpose=get('purpose'), lines=get('lines'), dialog=get('reviewDialog');
-  const currency=cents=>'₦'+(cents/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const symbol=document.querySelector('meta[name="currency-symbol"]')?.content||'₦';
+  const currency=cents=>symbol+(cents/100).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
   const cents=v=>Math.round((Number(v)||0)*100);
   let valid=false, posting=false;
   function section(id, visible) {

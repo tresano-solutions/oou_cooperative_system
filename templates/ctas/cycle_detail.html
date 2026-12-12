@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ cycle.name }} (CTAS) - {{ coop_name }}{% endblock %}
-{% macro money(v) %}&#8358;{{ "{:,.2f}".format(v or 0) }}{% endmacro %}
-{% macro money0(v) %}&#8358;{{ "{:,.0f}".format(v or 0) }}{% endmacro %}
+{% macro money(v) %}{{ cur_symbol() }}{{ "{:,.2f}".format(v or 0) }}{% endmacro %}
+{% macro money0(v) %}{{ cur_symbol() }}{{ "{:,.0f}".format(v or 0) }}{% endmacro %}
 {% block content %}
 <style>
   .ctas-tabs .nav-link{color:#3D4A61;border:0;border-bottom:2px solid transparent;font-weight:500}
@@ -113,7 +113,7 @@
               <option value="{{ m.id }}">{{ m.name }} ({{ m.member_number }}) · savings {{ money0(m.total_savings) }}</option>
               {% endfor %}
             </select></div>
-          <div class="col-md-3"><label class="form-label small mb-1">Target (&#8358;)</label>
+          <div class="col-md-3"><label class="form-label small mb-1">Target ({{ cur_symbol() }})</label>
             <input class="form-control form-control-sm" type="number" step="0.01" name="target_amount" required></div>
           <div class="col-md-2"><label class="form-label small mb-1">Tenure</label>
             <input class="form-control form-control-sm" type="number" min="2" max="12" name="tenure_months"
@@ -383,10 +383,10 @@
               {% endif %}
               <form method="post" action="{{ url_for('ctas.set_liquidity', cycle_id=cycle.id) }}" class="row g-2">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="col-md-6"><label class="form-label small mb-1">CTAS cash reserve (&#8358;)</label>
+                <div class="col-md-6"><label class="form-label small mb-1">CTAS cash reserve ({{ cur_symbol() }})</label>
                   <input class="form-control form-control-sm" type="number" step="0.01" min="0"
                          name="liquidity_reserve" value="{{ cycle.liquidity_reserve or 0 }}"></div>
-                <div class="col-md-6"><label class="form-label small mb-1">Approved support (&#8358;)</label>
+                <div class="col-md-6"><label class="form-label small mb-1">Approved support ({{ cur_symbol() }})</label>
                   <input class="form-control form-control-sm" type="number" step="0.01" min="0"
                          name="liquidity_support" value="{{ cycle.liquidity_support or 0 }}"></div>
                 <div class="col-md-6"><label class="form-label small mb-1">Warn below (blank = one payout)</label>
@@ -416,7 +416,7 @@
                 {% for p in range(1, (cycle.periods or cycle.duration_months or 6) + 1) %}
                   {% if p <= 6 %}
                   <div class="col-4 col-md-4">
-                    <label class="form-label small mb-1">Position {{ p }} (&#8358;)</label>
+                    <label class="form-label small mb-1">Position {{ p }} ({{ cur_symbol() }})</label>
                     <input type="hidden" name="position" value="{{ p }}">
                     <input class="form-control form-control-sm" type="number" step="0.01" min="0"
                            name="fee" value="{{ priority_tiers.get(p, '') }}">

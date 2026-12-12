@@ -61,9 +61,9 @@
                             <th>Transaction ID</th>
                             <th>Description</th>
                             <th>Type</th>
-                            <th>Debit (₦)</th>
-                            <th>Credit (₦)</th>
-                            <th>Balance (₦)</th>
+                            <th>Debit ({{ cur_symbol() }})</th>
+                            <th>Credit ({{ cur_symbol() }})</th>
+                            <th>Balance ({{ cur_symbol() }})</th>
                             <th>Status</th>
                             <th>Action</th>
                         </tr>
@@ -78,12 +78,12 @@
                                 <span class="badge bg-{{ tx.type_color }}">{{ tx.transaction_type|title }}</span>
                             </td>
                             <td class="text-danger">
-                                {% if tx.type == 'debit' %}₦{{ "{:,.2f}".format(tx.amount) }}{% endif %}
+                                {% if tx.type == 'debit' %}{{ cur_symbol() }}{{ "{:,.2f}".format(tx.amount) }}{% endif %}
                             </td>
                             <td class="text-success">
-                                {% if tx.type == 'credit' %}₦{{ "{:,.2f}".format(tx.amount) }}{% endif %}
+                                {% if tx.type == 'credit' %}{{ cur_symbol() }}{{ "{:,.2f}".format(tx.amount) }}{% endif %}
                             </td>
-                            <td><strong>₦{{ "{:,.2f}".format(tx.running_balance) }}</strong></td>
+                            <td><strong>{{ cur_symbol() }}{{ "{:,.2f}".format(tx.running_balance) }}</strong></td>
                             <td>
                                 {% if tx.status == 'completed' %}
                                 <span class="badge bg-success">Completed</span>

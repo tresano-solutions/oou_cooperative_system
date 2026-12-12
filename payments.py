@@ -15,6 +15,7 @@ import secrets
 import urllib.request
 import urllib.error
 from datetime import datetime
+from money import cur_code
 
 
 def _coop_title():
@@ -53,6 +54,14 @@ def generate_reference(prefix: str = 'PAY') -> str:
 
 
 # ─── Paystack ─────────────────────────────────────────────────────────────────
+
+def _require_naira():
+    """Both gateways are set up to charge in Naira. A cooperative keeping its books
+    in another currency must never have those figures charged as Naira."""
+    if cur_code() != 'NGN':
+        raise RuntimeError('Online payments are only available to cooperatives that '
+                           'keep their books in Naira.')
+
 
 class PaystackGateway:
     BASE_URL = 'https://api.paystack.co'
@@ -114,6 +123,7 @@ class PaystackGateway:
         Returns Paystack response; on success, data['authorization_url'] is the
         redirect URL.
         """
+        _require_naira()
         payload = {
             'email':        email,
             'amount':       int(amount_naira * 100),   # kobo
@@ -136,6 +146,7 @@ class PaystackGateway:
         authorization was marked reusable. No card details are handled or stored
         here — only the provider's token.
         """
+        _require_naira()
         payload = {
             'email':              email,
             'amount':             int(amount_naira * 100),   # kobo
@@ -278,6 +289,7 @@ class FlutterwaveGateway:
         Initiate a Flutterwave payment.
         Returns API response; on success, data['link'] is the hosted payment URL.
         """
+        _require_naira()
         payload = {
             'tx_ref':       reference,
             'amount':       amount_naira,
