@@ -95,7 +95,7 @@ def test_request_quote_acceptance_gate():
     assert b'Describe what you need' in catalogue.data
     assert b'Preferred brand' in catalogue.data
     assert b'Size / capacity' in catalogue.data
-    assert b'min="1000" step="1000"' in catalogue.data
+    assert b'placeholder="Your budget"' in catalogue.data
     assert b'350,000' not in catalogue.data
     assert b'500,000' not in catalogue.data
     mobile_login = client.post('/api/mobile/login', json={

@@ -294,7 +294,10 @@ def order_detail(order_id):
                                                    else _officer_confirm_rules(db, order))
     appeal_files = db.execute('SELECT id,filename,uploaded_at FROM asset_appeal_files WHERE order_id=? ORDER BY id',
                               (order_id,)).fetchall()
+    siblings = (_untreated_siblings(db, order)
+                if staff and not own_order and order['status'] == 'sourcing_quote' else [])
     return render_template('asset_schemes/order.html', order=order, items=items, events=events,
+                           siblings=siblings,
                            appeal_files=appeal_files,
                            decision_covers=asset_eligibility.decision_covers(order),
                            is_owner=bool(member and order['member_id'] == member['id']),
@@ -353,6 +356,73 @@ def income_check(order_id):
         db.commit()
         audit(db, 'ASSET_INCOME_CHECKED', 'asset_schemes', order['order_number'])
         flash('Income recorded and the recommendation updated.', 'success')
+    except ValueError as exc:
+        db.rollback(); flash(str(exc), 'danger')
+    return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
+
+
+def _untreated_siblings(db, order):
+    """The member's other requests in the same scheme that are still waiting for a quote."""
+    return db.execute("""SELECT * FROM asset_orders WHERE member_id=? AND campaign_id=? AND id<>?
+        AND status='sourcing_quote' ORDER BY id""", (order['member_id'], order['campaign_id'], order['id'])).fetchall()
+
+
+@asset_schemes.route('/asset-schemes/orders/<int:order_id>/combine', methods=['POST'])
+@login_required
+@role_required('admin', 'treasurer', 'secretary')
+def combine_requests(order_id):
+    """Move every untreated request of this member in this scheme onto this one, so there is one
+    take-home decision, one quote and one loan."""
+    db = get_db(); order = _order(db, order_id, lock=True)
+    try:
+        if not order:
+            raise ValueError('Asset request not found.')
+        if _acting_on_own_order(db, order):
+            raise ValueError('You cannot act on your own asset request.')
+        if order['status'] != 'sourcing_quote':
+            raise ValueError('Only requests still waiting for a quote can be combined.')
+        others = [_order(db, row['id'], lock=True) for row in _untreated_siblings(db, order)]
+        if not others:
+            raise ValueError('There is no other request to combine with this one.')
+        everything = [order] + others
+        subtotal = round(sum(float(o['expected_spend'] or 0) for o in everything), 2)
+        interest, total, monthly = finance_terms(subtotal, order['annual_interest_rate'], order['tenure_months'])
+        # The pay figures to keep: ones an officer checked most recently, else the member's latest.
+        checked = [o for o in everything if o['income_checked_at']]
+        source = (max(checked, key=lambda o: str(o['income_checked_at'])) if checked else
+                  max([o for o in everything if o['take_home_pay']] or [order], key=lambda o: o['id']))
+        for other in others:
+            db.execute('UPDATE asset_order_items SET order_id=? WHERE order_id=?', (order_id, other['id']))
+            db.execute('UPDATE asset_appeal_files SET order_id=? WHERE order_id=?', (order_id, other['id']))
+            if db.execute("""UPDATE asset_orders SET expected_spend=0,selling_subtotal=0,interest_amount=0,
+                    total_repayment=0,monthly_repayment=0 WHERE id=? AND status='sourcing_quote'""",
+                          (other['id'],)).rowcount != 1:
+                raise ValueError('One of these requests has already moved on. Open it and try again.')
+            _close_order(db, other['id'], 'combined')
+            _event(db, other['id'], 'closed', 'combined', f'Combined into {order["order_number"]}.')
+        columns = ('income_type', 'net_monthly_pay', 'take_home_pay', 'deductions_included', 'verified_net_pay',
+                   'verified_take_home', 'income_check_note', 'income_checked_by', 'income_checked_at')
+        db.execute(f"""UPDATE asset_orders SET expected_spend=?,selling_subtotal=?,interest_amount=?,
+                total_repayment=?,monthly_repayment=?,{','.join(c + '=?' for c in columns)},
+                affordability_decision='',affordability_message=NULL,affordability_monthly=NULL,
+                affordability_decided_by=NULL,affordability_decided_at=NULL,appeal_note=NULL,appeal_at=NULL
+                WHERE id=?""", (subtotal, subtotal, interest, total, monthly,
+                                *[source[c] for c in columns], order_id))
+        borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
+        updated = _order(db, order_id)
+        status, reason = asset_eligibility.review(
+            db, borrower, monthly, total, updated['repayment_method'], exclude_order_id=order_id,
+            income=asset_eligibility.income_from_order(updated))
+        db.execute('UPDATE asset_orders SET eligibility_status=?,eligibility_reason=? WHERE id=?',
+                   (status, reason, order_id))
+        numbers = ', '.join(o['order_number'] for o in others)
+        _event(db, order_id, 'quote', 'combined', f'Added {numbers}. Combined budget {cur_symbol()}{subtotal:,.2f}.')
+        notify_asset_member(db, updated, 'Your asset requests have been combined',
+                            f'{numbers} and {order["order_number"]} are now one request, '
+                            f'{order["order_number"]}: one take-home check and one loan.', 'info', _portal_url())
+        db.commit()
+        audit(db, 'ASSET_REQUESTS_COMBINED', 'asset_schemes', f'{numbers} -> {order["order_number"]}')
+        flash('Requests combined. Send the take-home decision for the total.', 'success')
     except ValueError as exc:
         db.rollback(); flash(str(exc), 'danger')
     return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
@@ -525,6 +595,8 @@ def _in_group(order, key, statuses):
 def _request_label(order):
     """What the request is waiting for, in words, with a badge colour."""
     status, cash = order['status'], order.get('fulfilment_route') == 'cash'
+    if order.get('quote_status') == 'combined':
+        return 'Combined into another', 'secondary'
     decision = order.get('affordability_decision') or ''
     if status in DECIDABLE_STATUSES:
         if decision == 'appealed':
@@ -563,6 +635,10 @@ def _request_queue(rows, view, q, campaign):
             continue
         order['label'], order['badge'] = _request_label(order)
         matched.append(order)
+    waiting = [(r['member_id'], r['campaign_id']) for r in rows if r['status'] == 'sourcing_quote']
+    for order in matched:
+        same = waiting.count((order['member_id'], order['campaign_id']))
+        order['to_combine'] = same if order['status'] == 'sourcing_quote' and same > 1 else 0
     counts = {key: sum(_in_group(o, key, statuses) for o in matched)
               for key, _, statuses in REQUEST_GROUPS}
     statuses = next(g[2] for g in REQUEST_GROUPS if g[0] == view)

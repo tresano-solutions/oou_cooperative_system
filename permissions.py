@@ -270,7 +270,8 @@ PERMISSIONS = [
                         'approval stage belongs to its own office).'),
         'default_roles': ('admin', 'treasurer', 'secretary'),
         'endpoints': ('asset_schemes.manage', 'asset_schemes.staff_action', 'asset_schemes.confirm_receipt_officer',
-                      'asset_schemes.income_check', 'asset_schemes.affordability_decision'),
+                      'asset_schemes.income_check', 'asset_schemes.affordability_decision',
+                      'asset_schemes.combine_requests'),
     },
     {
         'key': 'assets.inventory',

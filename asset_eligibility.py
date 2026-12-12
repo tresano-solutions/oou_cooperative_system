@@ -40,15 +40,27 @@ def income_from_order(order):
     }
 
 
+def promised_elsewhere(db, member_id, exclude_order_id=None):
+    """(a month, in total) already spoken for by the member's other asset requests: those heading to a
+    loan, and those the member has been told they qualify for but that are not yet accepted. Without the
+    second, two requests could each pass alone and fail together."""
+    marks = ','.join('?' for _ in COMMITTED_REQUESTS)
+    row = db.execute(
+        f"""SELECT COALESCE(SUM(CASE WHEN status='sourcing_quote' THEN affordability_monthly
+                                     ELSE monthly_repayment END),0) AS monthly,
+                   COALESCE(SUM(total_repayment),0) AS total
+            FROM asset_orders WHERE member_id=? AND id<>? AND (status IN ({marks})
+              OR (status IN ('sourcing_quote','awaiting_member_quote') AND affordability_decision='passed'))""",
+        (member_id, exclude_order_id or 0, *COMMITTED_REQUESTS)).fetchone()
+    return _num(row['monthly']), _num(row['total'])
+
+
 def affordability(db, member, new_monthly, income, exclude_order_id=None):
     """The take-home figures for one request. `passes` is None when income is not known."""
     loans = db.execute("SELECT * FROM loans WHERE member_id=? AND status='active' AND balance>0",
                        (member['id'],)).fetchall()
     loan_monthly = sum(_num(l['total_repayment']) / max(int(l['tenure'] or 1), 1) for l in loans)
-    marks = ','.join('?' for _ in COMMITTED_REQUESTS)
-    committed = _num(db.execute(
-        f'SELECT COALESCE(SUM(monthly_repayment),0) FROM asset_orders WHERE member_id=? AND id<>? '
-        f'AND status IN ({marks})', (member['id'], exclude_order_id or 0, *COMMITTED_REQUESTS)).fetchone()[0])
+    committed, _ = promised_elsewhere(db, member['id'], exclude_order_id)
     income = income or {}
     kind = income.get('type') or SALARY
     take_home = _num(income.get('take_home'))
@@ -85,8 +97,9 @@ def review(db, member, new_monthly, new_total, repayment_method='', exclude_orde
         flags.append(f'Existing loans are {cur_symbol()}{arrears:,.2f} in arrears.')
     outstanding = sum(_num(l['balance']) for l in loans)
     savings_limit = loan_limits.eligible_amount(db, member['total_savings'] if 'total_savings' in member.keys() else 0)
-    if outstanding + _num(new_total) > savings_limit:
-        flags.append(f'Owing {cur_symbol()}{outstanding:,.2f} now plus {cur_symbol()}{_num(new_total):,.2f} here is above what the member\'s '
+    promised = promised_elsewhere(db, member['id'], exclude_order_id)[1]
+    if outstanding + promised + _num(new_total) > savings_limit:
+        flags.append(f'Owing {cur_symbol()}{outstanding:,.2f} now plus {cur_symbol()}{promised + _num(new_total):,.2f} on asset requests is above what the member\'s '
                      f'savings support ({cur_symbol()}{savings_limit:,.2f}).')
     placeholders = ','.join('?' for _ in CLOSED_REQUESTS)
     others = db.execute(f'''SELECT COUNT(*) FROM asset_orders WHERE member_id=? AND status NOT IN ({placeholders})

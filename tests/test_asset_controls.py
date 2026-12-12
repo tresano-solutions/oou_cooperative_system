@@ -22,6 +22,7 @@ import repayment_adapter
 import repayment_start
 from app import app
 from asset_documents import ensure_asset_documents
+import asset_eligibility
 from database import get_db, last_insert_id
 from ledger import get_postable_cash_accounts
 
@@ -724,6 +725,41 @@ class AssetControlTests(unittest.TestCase):
             loans = get_db().execute('SELECT amount,total_repayment FROM loans WHERE member_id=?',
                                      (self.member_id,)).fetchall()
         self.assertEqual([(l['amount'], l['total_repayment']) for l in loans], [(740000, 814000)])
+
+    # -- several requests from one member -----------------------------------------------------------
+    def test_a_request_the_member_passed_counts_against_their_next_one(self):
+        first = self.make_order('sourcing_quote', stage='quote', accepted=False, affordability_decision='')
+        second = self.make_order('sourcing_quote', stage='quote', accepted=False, affordability_decision='')
+        with app.app_context():
+            db = get_db()
+            member = db.execute('SELECT * FROM members WHERE id=?', (self.member_id,)).fetchone()
+            income = {'type': 'salary', 'net': 300000, 'take_home': 300000}
+            before = asset_eligibility.affordability(db, member, 91666.67, income, second)
+        self.verify_income(first, 300000)
+        self.decide(first, 'passed')
+        with app.app_context():
+            after = asset_eligibility.affordability(get_db(), member, 91666.67, income, second)
+        self.assertEqual((before['committed'], after['committed']), (0, 91666.67))
+        self.assertTrue(before['passes'])
+        self.assertFalse(after['passes'] and after['left'] >= before['left'])
+
+    def test_untreated_requests_combine_into_one(self):
+        kept = self.make_order('sourcing_quote', stage='quote', accepted=False, expected_spend=300000)
+        other = self.make_order('sourcing_quote', stage='quote', accepted=False, expected_spend=200000)
+        treated = self.make_order('submitted', stage='secretary', expected_spend=100000)
+        self.login('treasurer')
+        self.assertIn('2 requests to combine', self.client.get('/asset-schemes/manage').text)
+        self.assertIn('requests from this member are waiting',
+                      self.client.get(f'/asset-schemes/orders/{kept}').text)
+        self.client.post(f'/asset-schemes/orders/{kept}/combine')
+        one, gone = self.order(kept), self.order(other)
+        self.assertEqual((one['expected_spend'], one['total_repayment']), (500000, 550000))
+        self.assertFalse(one['affordability_decision'])          # must be decided again for the total
+        self.assertEqual((gone['status'], gone['quote_status'], gone['total_repayment']), ('cancelled', 'combined', 0))
+        self.assertEqual(self.order(treated)['status'], 'submitted')
+        with app.app_context():
+            items = get_db().execute('SELECT COUNT(*) FROM asset_order_items WHERE order_id=?', (kept,)).fetchone()[0]
+        self.assertEqual(items, 2)
 
     # -- finding requests ---------------------------------------------------------------------------
     def test_the_request_list_filters_by_status_campaign_and_search(self):
