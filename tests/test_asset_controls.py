@@ -798,20 +798,26 @@ class AssetControlTests(unittest.TestCase):
         self.client.post(f'/asset-schemes/orders/{order_id}/request-revision', data={'reason': 'Please refresh the price'})
         self.assertEqual(self.order(order_id)['status'], 'sourcing_quote')
 
-    def test_a_current_quote_shows_its_expiry_and_the_yearly_rate(self):
+    def test_a_current_quote_shows_its_expiry_and_the_cost(self):
         order_id = self.make_order('awaiting_member_quote', stage='quote', accepted=False,
                                    quote_valid_until=datetime.now() + timedelta(days=5))
         self.login('member')
         page = self.client.get(f'/asset-schemes/orders/{order_id}').text
         self.assertIn('Quote valid until', page)
-        self.assertIn('Equivalent yearly rate', page)
-        self.assertIn('39.2%', page)
+        self.assertIn('Cost to you:', page)
+        self.assertIn('10% of the price', page)
+        self.assertNotIn('yearly rate', page)
         self.assertIn('Accept and submit for approval', page)
 
-    def test_effective_yearly_rate_of_a_flat_charge(self):
-        from asset_schemes import effective_annual_rate
-        self.assertEqual(effective_annual_rate(500000, 20, 6), 39.2)
-        self.assertEqual(effective_annual_rate(500000, 20, 12), 41.3)
+    def test_missing_brand_or_model_is_never_shown_as_none(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False)
+        with app.app_context():
+            db = get_db()
+            db.execute("UPDATE asset_order_items SET model=NULL, agreed_model='None' WHERE order_id=?", (order_id,))
+            db.commit()
+        self.login('member')
+        page = self.client.get(f'/asset-schemes/orders/{order_id}').text
+        self.assertNotIn(' None<', page)
 
     def test_invoice_pdf_carries_the_schedule(self):
         order_id = self.make_order('submitted', stage='secretary')

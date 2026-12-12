@@ -7,6 +7,7 @@ from xml.sax.saxutils import escape
 
 from database import last_insert_id
 from money import cur_code
+from asset_schemes import clean_text
 
 
 def ensure_asset_documents(db, order_id):
@@ -149,7 +150,8 @@ def render_asset_pdf(db, order_id, document_type):
     for item in items:
         name = item['agreed_product_name'] or item['product_name']
         specification = item['agreed_specification'] or item['size_spec'] or '-'
-        brand_model = f'{item["agreed_brand"] or item["brand"] or ""} {item["agreed_model"] or item["model"] or ""}'.strip() or '-'
+        brand_model = ' '.join(filter(None, (clean_text(item['agreed_brand']) or clean_text(item['brand']),
+                                              clean_text(item['agreed_model']) or clean_text(item['model'])))) or '-'
         warranty = item['agreed_warranty'] or '-'
         quantity = int(item['quantity'] or 1)
         unit_price = float(item['unit_selling_price'] or 0)
@@ -180,7 +182,7 @@ def render_asset_pdf(db, order_id, document_type):
             ('FONTNAME',(0,2),(-1,2),'Helvetica-Bold'), ('PADDING',(0,0),(-1,-1),6)])))
         import json
         import repayment_start
-        from asset_schemes import effective_annual_rate, schedule_snapshot
+        from asset_schemes import schedule_snapshot
         snapshot = (json.loads(order['repayment_schedule_snapshot']) if order['repayment_schedule_snapshot']
                     else schedule_snapshot(order['selling_subtotal'], order['annual_interest_rate'], order['tenure_months']))
         rows = [['Instalment', 'Amount', 'Principal', 'Finance charge', 'Balance after']]
@@ -195,8 +197,9 @@ def render_asset_pdf(db, order_id, document_type):
                       Spacer(1, 6), Paragraph(
             f'Instalments are deducted through the monthly payroll run once delivery is confirmed: a delivery confirmed '
             f'on or before the {repayment_start.cutoff_day(db)}th starts that month, a later one the next month. '
-            f'Equivalent yearly rate on the balance you owe: <b>{effective_annual_rate(order["selling_subtotal"], order["annual_interest_rate"], order["tenure_months"])}%</b> '
-            f'(the finance charge is flat, but you repay the principal month by month).', styles['Small'])])
+            f'Cost to you: <b>{cur_code()} {order["interest_amount"]:,.2f}</b> '
+            f'({order["interest_amount"] * 100 / order["selling_subtotal"]:.4g}% of the price) '
+            f'over {order["tenure_months"]} months.', styles['Small'])])
         story.extend([Spacer(1, 10), Paragraph(
             '<b>Important:</b> This accepted invoice records the agreed commercial terms. '
             'The appliance descriptions above are the final items agreed between the cooperative and member. '

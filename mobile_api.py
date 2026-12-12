@@ -49,7 +49,7 @@ from utils import (
     pause_message,
 )
 from asset_requests import AssetRequestError, check_item, check_terms, clean_preferences, create_request
-from asset_schemes import (CANCELLABLE_BEFORE_PURCHASE, finance_terms, member_can_cancel, quote_expired,
+from asset_schemes import (CANCELLABLE_BEFORE_PURCHASE, clean_text, finance_terms, member_can_cancel, quote_expired,
                            quote_expiry, schedule_snapshot)
 from asset_documents import update_asset_documents
 from asset_notifications import notify_asset_member, notify_asset_roles
@@ -846,8 +846,8 @@ def _mobile_asset_order(db, order):
     items = [{
         'id': item['id'],
         'name': item['agreed_product_name'] or item['product_name'],
-        'brand': item['agreed_brand'] or item['brand'] or '',
-        'model': item['agreed_model'] or item['model'] or '',
+        'brand': clean_text(item['agreed_brand']) or clean_text(item['brand']),
+        'model': clean_text(item['agreed_model']) or clean_text(item['model']),
         'specification': item['agreed_specification'] or item['size_spec'] or '',
         'warranty': item['agreed_warranty'] or '',
         'quantity': int(item['quantity'] or 1),

@@ -86,19 +86,7 @@ def schedule_snapshot(selling_subtotal, annual_rate, tenure_months, purpose='Ass
     }
 
 
-def effective_annual_rate(selling_subtotal, annual_rate, tenure_months):
-    """What the flat finance charge costs a member as a yearly rate on the balance they still owe.
-
-    "20% a year" flat looks like 20%, but the member repays the principal month by month, so the
-    charge falls on a shrinking balance and the true yearly cost is higher. Returned as a percentage
-    (one decimal), solved from the equal monthly instalments."""
-    _, total, _ = finance_terms(selling_subtotal, annual_rate, tenure_months)
-    months = int(tenure_months)
-    payment = total / months
-    principal = float(selling_subtotal)
-    low, high = 0.0, 1.0
-    for _ in range(80):
-        mid = (low + high) / 2
-        present = sum(payment / (1 + mid) ** k for k in range(1, months + 1))
-        low, high = (mid, high) if present > principal else (low, mid)
-    return round(((1 + mid) ** 12 - 1) * 100, 1)
+def clean_text(value):
+    """Brand or model as entered, or '' when there is none. Early quote forms saved the word "None"."""
+    text = str(value or '').strip()
+    return '' if text == 'None' else text

@@ -11,7 +11,7 @@ from flask_login import current_user, login_required
 from werkzeug.utils import secure_filename
 
 from asset_schemes import (CANCELLABLE_AFTER_PURCHASE, CANCELLABLE_BEFORE_PURCHASE, OFFICER_CONFIRM_WAIT_DAYS,
-                           delivery_cleared, delivery_dispatch_allowed, effective_annual_rate, finance_terms,
+                           clean_text, delivery_cleared, delivery_dispatch_allowed, finance_terms,
                            member_can_cancel, quote_expired, quote_expiry, schedule_snapshot)
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_requests import (AssetRequestError, check_item, check_terms, clean_preferences, create_request,
@@ -274,7 +274,11 @@ def order_detail(order_id):
     if not order or (not staff and (not member or order['member_id'] != member['id'])):
         flash('Asset request not found.', 'danger')
         return redirect(url_for('asset_schemes.catalogue'))
-    items = db.execute('SELECT * FROM asset_order_items WHERE order_id=? ORDER BY id', (order_id,)).fetchall()
+    items = [dict(row) for row in db.execute('SELECT * FROM asset_order_items WHERE order_id=? ORDER BY id',
+                                             (order_id,)).fetchall()]
+    for item in items:
+        for field in ('brand', 'model', 'agreed_brand', 'agreed_model'):
+            item[field] = clean_text(item[field])
     events = db.execute('SELECT * FROM asset_order_events WHERE order_id=? ORDER BY id DESC', (order_id,)).fetchall()
     cash_accounts = get_postable_cash_accounts(db) if staff else []
     invoice, delivery_order = document_rows(db, order_id)
@@ -310,9 +314,6 @@ def order_detail(order_id):
                                                   and member_can_cancel(order)),
                            officer_confirm_from=officer_confirm_from, officer_confirm_block=officer_confirm_block,
                            quote_valid_until=quote_expiry(order), quote_expired=quote_expired(order),
-                           effective_rate=(effective_annual_rate(order['selling_subtotal'], order['annual_interest_rate'],
-                                                                 order['tenure_months'])
-                                           if order['quote_status'] in ('quoted', 'accepted') else None),
                            can_manage_supplier_cost=can_manage_supplier_cost,
                            delivery_cleared=delivery_cleared(order), cash_accounts=cash_accounts,
                            invoice=invoice, delivery_order=delivery_order, figures=figures,
@@ -1002,8 +1003,8 @@ def staff_action(order_id):
             for item in quote_items:
                 item_id = item['id']
                 name = request.form.get(f'agreed_product_name_{item_id}', '').strip()
-                brand = request.form.get(f'agreed_brand_{item_id}', '').strip()
-                model = request.form.get(f'agreed_model_{item_id}', '').strip()
+                brand = clean_text(request.form.get(f'agreed_brand_{item_id}', ''))
+                model = clean_text(request.form.get(f'agreed_model_{item_id}', ''))
                 specification = request.form.get(f'agreed_specification_{item_id}', '').strip()
                 warranty = request.form.get(f'agreed_warranty_{item_id}', '').strip()
                 unit_value = request.form.get(f'item_unit_price_{item_id}')
