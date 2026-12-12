@@ -1,7 +1,8 @@
 {# Officer's view of what the member earned last month, with the recommendation. Needs: order, figures. #}
 <div class="card mb-3"><div class="card-header bg-white fw-bold">Take-home check</div><div class="card-body small">
   {% set lines = (order.eligibility_reason or '').split(' | ') %}
-  <div class="fw-bold mb-2">{{ lines[0] }}</div>
+  {% set advised = lines[0].startswith('Recommendation:') %}
+  <div class="fw-bold mb-2">{{ lines[0] if advised else 'No recommendation yet. Record the figures you checked below.' }}</div>
   {% if figures.passes is not none %}
   <table class="table table-sm mb-2"><tbody>
     <tr><td>{{ 'Monthly net pay' if figures.type == 'salary' else 'Made last month' }}</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.base) }}</td></tr>
@@ -14,7 +15,8 @@
   </tbody></table>
   {% endif %}
   <div class="mb-2">{{ 'Confirmed by an officer: ' ~ order.income_check_note if figures.verified else "These are the member's own figures, not yet confirmed." }}</div>
-  {% if lines|length > 1 %}<ul class="ps-3">{% for line in lines[1:] %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% set notes = lines[1:] if advised else lines|select|list %}
+  {% if notes %}<ul class="ps-3">{% for line in notes %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
   {% if order.status not in ['received', 'cancelled', 'rejected'] %}
   <details {% if not figures.verified %}open{% endif %}><summary class="fw-bold">Record the figures you checked</summary>
   <form method="post" action="{{ url_for('asset_schemes.income_check', order_id=order.id) }}" class="mt-2">

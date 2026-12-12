@@ -611,6 +611,30 @@ class AssetControlTests(unittest.TestCase):
         self.assertEqual((order['income_type'], float(order['take_home_pay']), order['preferred_route']),
                          ('other', 250000.0, 'cash'))
 
+    # -- finding requests ---------------------------------------------------------------------------
+    def test_the_request_list_filters_by_status_campaign_and_search(self):
+        import re
+        waiting = self.make_order('sourcing_quote', stage='quote', accepted=False)
+        approval = self.make_order('submitted', stage='treasurer')
+        dead = self.make_order('cancelled', stage='closed', accepted=False)
+        number = {k: self.order(k)['order_number'] for k in (waiting, approval, dead)}
+        self.login('treasurer')
+
+        def listed(query):
+            page = self.client.get(f'/asset-schemes/manage?campaign={self.campaign_id}{query}').text
+            return {k for k, n in number.items() if n in page}, page
+
+        shown, page = listed('')                                         # active is the default
+        self.assertEqual(shown, {waiting, approval})
+        self.assertIn('With Treasurer', page)
+        self.assertLess(page.index('id="requests"'), page.index('id="campaigns"'))   # the list comes first
+        self.assertRegex(page, r'Cancelled\s*<span class="badge bg-light text-dark">1</span>')
+        self.assertEqual(listed('&view=cancelled')[0], {dead})
+        self.assertEqual(listed('&view=quote')[0], {waiting})
+        self.assertEqual(listed('&view=all')[0], {waiting, approval, dead})
+        self.assertEqual(listed('&view=all&q=' + number[dead])[0], {dead})
+        self.assertEqual(listed('&view=nonsense')[0], {waiting, approval})
+
     # -- quotes expire ------------------------------------------------------------------------------
     def test_an_expired_quote_cannot_be_accepted_but_a_revision_can_be_asked_for(self):
         order_id = self.make_order('awaiting_member_quote', stage='quote', accepted=False,

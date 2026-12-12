@@ -346,6 +346,68 @@ def income_check(order_id):
     return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
 
 
+CLOSED_STATUSES = ('received', 'rejected', 'cancelled')
+# key, label, statuses (None = every status)
+REQUEST_GROUPS = (
+    ('active', 'All active', None),
+    ('quote', 'Needs a quote', ('sourcing_quote',)),
+    ('member', 'Waiting for member', ('awaiting_member_quote',)),
+    ('approval', 'In approval', ('submitted',)),
+    ('buying', 'To buy or pay', ('approved_for_procurement',)),
+    ('delivery', 'Delivery', ('procured', 'ready_for_receipt')),
+    ('completed', 'Completed', ('received',)),
+    ('rejected', 'Rejected', ('rejected',)),
+    ('cancelled', 'Cancelled', ('cancelled',)),
+    ('all', 'Everything', None),
+)
+
+
+def _in_group(status, key, statuses):
+    if key == 'active':
+        return status not in CLOSED_STATUSES      # anything unfinished, including a status added later
+    return key == 'all' or status in statuses
+
+
+def _request_label(order):
+    """What the request is waiting for, in words, with a badge colour."""
+    status, cash = order['status'], order.get('fulfilment_route') == 'cash'
+    if status == 'submitted':
+        who = {'secretary': 'Secretary', 'treasurer': 'Treasurer', 'president': 'President'}.get(order['approval_stage'])
+        return (f'With {who}' if who else 'In approval'), 'primary'
+    return {
+        'sourcing_quote': ('Needs a quote', 'warning text-dark'),
+        'awaiting_member_quote': ('Waiting for member', 'info text-dark'),
+        'approved_for_procurement': (('Ready to pay member' if cash else 'Ready to buy'), 'primary'),
+        'procured': ('Bought, to dispatch', 'primary'),
+        'ready_for_receipt': ('Awaiting receipt', 'info text-dark'),
+        'received': ('Completed', 'success'),
+        'rejected': ('Rejected', 'danger'),
+        'cancelled': ('Cancelled', 'secondary'),
+    }.get(status, (status.replace('_', ' ').title(), 'secondary'))
+
+
+def _request_queue(rows, view, q, campaign):
+    """The request list for the management page. Search and campaign narrow the counts on every tab,
+    so the numbers always match what a click will show."""
+    view = view if view in {g[0] for g in REQUEST_GROUPS} else 'active'
+    q = (q or '').strip()
+    campaign_id = int(campaign) if str(campaign or '').isdigit() else None
+    matched = []
+    for row in rows:
+        order = dict(row)
+        if campaign_id and order['campaign_id'] != campaign_id:
+            continue
+        if q and q.lower() not in f"{order['order_number']} {order['first_name']} {order['last_name']}".lower():
+            continue
+        order['label'], order['badge'] = _request_label(order)
+        matched.append(order)
+    counts = {key: sum(_in_group(o['status'], key, statuses) for o in matched)
+              for key, _, statuses in REQUEST_GROUPS}
+    statuses = next(g[2] for g in REQUEST_GROUPS if g[0] == view)
+    return {'orders': [o for o in matched if _in_group(o['status'], view, statuses)], 'counts': counts,
+            'groups': REQUEST_GROUPS, 'view': view, 'q': q, 'campaign_id': campaign_id}
+
+
 @asset_schemes.route('/asset-schemes/manage', methods=['GET', 'POST'])
 @login_required
 @role_required('admin', 'treasurer', 'secretary')
@@ -398,9 +460,11 @@ def manage():
         ORDER BY is_active DESC, category, brand, size_spec, name''').fetchall()
     campaign_products = db.execute('''SELECT campaign_id, category, name, brand, size_spec
         FROM asset_products WHERE status='active' ORDER BY campaign_id, category, brand, size_spec''').fetchall()
-    orders = db.execute('''SELECT o.*,m.first_name,m.last_name,c.name campaign_name FROM asset_orders o
+    rows = db.execute('''SELECT o.*,m.first_name,m.last_name,c.name campaign_name FROM asset_orders o
         JOIN members m ON m.id=o.member_id JOIN asset_campaigns c ON c.id=o.campaign_id ORDER BY o.id DESC''').fetchall()
-    return render_template('asset_schemes/manage.html', campaigns=campaigns, orders=orders,
+    queue = _request_queue(rows, request.args.get('view', ''), request.args.get('q', ''),
+                           request.args.get('campaign', ''))
+    return render_template('asset_schemes/manage.html', campaigns=campaigns, **queue,
                            library=library, campaign_products=campaign_products,
                            category_images=CATEGORY_REFERENCE_IMAGES)
 

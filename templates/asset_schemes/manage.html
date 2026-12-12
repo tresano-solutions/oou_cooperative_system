@@ -19,6 +19,8 @@
   {% endif %}
 </header>
 
+{% include 'asset_schemes/_request_list.html' %}
+
 <section class="asset-artwork shadow-sm" aria-labelledby="campaignArtworkTitle">
   <div class="asset-artwork__visual">
     <img src="{{ url_for('static', filename='images/asset-scheme-campaign-v1.png') }}" alt="CoopMS home appliance campaign showing cooperative members using the service">
@@ -31,7 +33,7 @@
   </div>
 </section>
 
-<section class="asset-admin-grid">
+<section class="asset-admin-grid" id="campaigns">
   <div class="card shadow-sm">
     <div class="card-header bg-white fw-bold">New campaign</div>
     <div class="card-body">
@@ -148,7 +150,7 @@
 </section>
 
 {% if current_user.role in ['admin', 'treasurer'] %}
-<section class="card shadow-sm asset-table-card">
+<section class="card shadow-sm asset-table-card" id="library">
   <div class="card-header bg-white d-flex justify-content-between align-items-center"><strong>Master appliance library</strong><span class="small text-muted">Update once, then reuse in any campaign</span></div>
   <div class="card-body">
     <details class="border rounded mb-3">
@@ -187,28 +189,6 @@
 </section>
 {% endif %}
 
-<section class="card shadow-sm asset-table-card">
-  <div class="card-header bg-white fw-bold">Requests, quotations and fulfilment</div>
-  <div class="table-responsive">
-    <table class="table mb-0 align-middle">
-      <thead><tr><th>Request</th><th>Member</th><th>Campaign</th><th>Budget / quote</th><th>Stage</th><th class="text-end">Action</th></tr></thead>
-      <tbody>
-      {% for o in orders %}
-        <tr>
-          <td><strong>{{ o.order_number }}</strong></td>
-          <td>{{ o.first_name }} {{ o.last_name }}</td>
-          <td>{{ o.campaign_name }}</td>
-          <td>Budget ₦{{ '{:,.2f}'.format(o.expected_spend or 0) }}{% if o.quote_status in ['quoted','accepted'] %}<div class="small text-success">Quote ₦{{ '{:,.2f}'.format(o.selling_subtotal) }}</div>{% endif %}</td>
-          <td><span class="badge bg-info text-dark">{{ o.status.replace('_',' ')|title }}</span><div class="small text-muted">{{ o.approval_stage|title }}</div></td>
-          <td class="text-end"><a class="btn btn-sm btn-primary" href="{{ url_for('asset_schemes.order_detail', order_id=o.id) }}">Open</a></td>
-        </tr>
-      {% else %}
-        <tr><td colspan="6" class="text-center text-muted py-4">No applications yet.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</section>
 <script>
 document.querySelectorAll('.library-picker').forEach(picker=>{const input=picker.querySelector('.library-search');const rows=[...picker.querySelectorAll('.library-option')];input.addEventListener('input',()=>{const q=input.value.toLowerCase().trim();rows.forEach(row=>row.hidden=q&&!row.dataset.search.toLowerCase().includes(q));});});
 const masterSearch=document.getElementById('masterLibrarySearch');if(masterSearch){const rows=[...document.querySelectorAll('.library-master-row')];masterSearch.addEventListener('input',()=>{const q=masterSearch.value.toLowerCase().trim();rows.forEach(row=>row.hidden=q&&!row.dataset.search.toLowerCase().includes(q));});}
