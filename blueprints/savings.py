@@ -22,6 +22,7 @@ from ledger import (post_journal_required, get_default_cash_account, resolve_cas
                     get_postable_cash_accounts,
                     PeriodLockedError, MEMBER_DEPOSITS, FEE_INCOME, SHARE_CAPITAL,
                     get_accounts, account_exists, ACCUM_SURPLUS)
+from coop_rules import amount_text, late_fee as late_fee_for, rules
 from money import cur_symbol
 
 savings = Blueprint('savings', __name__)
@@ -368,8 +369,8 @@ def salary_upload():
                                     if row_counter or row_bank else batch_cash_account)
 
                     late_fee = 0.0
-                    if apply_late_fee and payment_date.day > 10:
-                        late_fee = round(amount * 0.10, 2)
+                    if apply_late_fee:
+                        late_fee = late_fee_for(amount, payment_date, db)
 
                     deposit_amount, share_amount = share_capital_split(db, amount)
 
@@ -469,8 +470,8 @@ def add_saving():
     bank_account = request.form.get('bank_account', '').strip()
     notes         = request.form.get('notes', '').strip() or None
 
-    if amount < 5000:
-        flash(f'Minimum savings amount is {cur_symbol()}5,000. You entered {cur_symbol()}{amount:,.2f}', 'danger')
+    if amount <= 0 or amount < rules().min_savings:
+        flash(f'Minimum savings amount is {amount_text(rules().min_savings)}. You entered {cur_symbol()}{amount:,.2f}', 'danger')
         return redirect(url_for('members.member_details', member_id=member_id))
 
     db = get_db()
@@ -490,14 +491,14 @@ def add_saving():
             flash('This deposit was already recorded (the form was submitted twice).', 'warning')
             return redirect(url_for('members.member_details', member_id=member_id))
         today = datetime.now()
-        # Late fee applies only to monthly/salary savings recorded after the 10th.
+        # Late fee applies only to monthly/salary savings recorded after the due day.
         # The fee is cooperative INCOME — it is recorded separately and must NOT
         # inflate the member's savings balance.
-        if payment_type in ('monthly', 'salary') and today.day > 10:
-            late_fee = round(amount * 0.10, 2)
-            flash(f'Late payment: 10% fee of {cur_symbol()}{late_fee:,.2f} applied.', 'info')
-        else:
-            late_fee = 0
+        late_fee = 0
+        if payment_type in ('monthly', 'salary'):
+            late_fee = late_fee_for(amount, today, db)
+        if late_fee:
+            flash(f'Late payment: {rules().late_fee_percent}% fee of {cur_symbol()}{late_fee:,.2f} applied.', 'info')
 
         receipt_number = f"RCPT/{today.strftime('%Y%m%d')}/{random.randint(1000, 9999)}"
 

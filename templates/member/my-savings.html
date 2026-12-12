@@ -519,7 +519,7 @@ if (ctx) {
             <label class="form-label fw-semibold">Amount ({{ cur_symbol() }}) <span class="text-danger">*</span></label>
             <input type="number" class="form-control" name="amount" required
                    min="100" step="0.01"
-                   value="{{ member.monthly_savings | default(5000) }}"
+                   value="{{ member.monthly_savings | default(coop_rules().min_savings) }}"
                    placeholder="Enter amount">
           </div>
         </div>

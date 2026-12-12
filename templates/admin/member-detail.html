@@ -204,7 +204,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Amount ({{ cur_symbol() }})</label>
-                        <input type="number" class="form-control" name="amount" min="5000" step="100" required>
+                        <input type="number" class="form-control" name="amount" min="{{ coop_rules().min_savings }}" step="any" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Month</label>
@@ -237,7 +237,7 @@
                         <input type="text" class="form-control" name="notes" placeholder="e.g. reference number or description">
                     </div>
                     <div class="alert alert-info py-2 small" id="lateFeeNotice">
-                        A 10% late fee applies to monthly/salary savings recorded after the 10th of the month.
+                        A {{ coop_rules().late_fee_percent }}% late fee applies to monthly/salary savings recorded after the {{ coop_rules().due_day_text }} of the month.
                         Personal or additional deposits are <strong>not</strong> subject to late fees.
                     </div>
                 </div>

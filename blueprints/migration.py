@@ -21,6 +21,7 @@ from crypto import encrypt_field
 from database import get_db
 from utils import role_required, audit, member_prefix, share_capital_split
 from ledger import get_accounts, post_journal, account_exists, ACCUM_SURPLUS
+from coop_rules import rules
 from money import cur_symbol
 
 migration = Blueprint('migration', __name__, url_prefix='/migration')
@@ -364,7 +365,7 @@ def import_members():
                             continue
 
                     monthly_savings_raw = row.get('monthly_savings', '').strip()
-                    monthly_savings = float(monthly_savings_raw) if monthly_savings_raw else 5000.0
+                    monthly_savings = float(monthly_savings_raw) if monthly_savings_raw else float(rules().min_savings)
 
                     # Auto-generate member_number BEFORE the INSERT so we never
                     # need last_insert_rowid() (SQLite-only; breaks PostgreSQL).

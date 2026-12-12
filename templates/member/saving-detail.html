@@ -104,7 +104,7 @@
                                 </tr>
                                 {% if saving.late_fee > 0 %}
                                 <tr>
-                                    <th>Late Payment Fee (10%):</th>
+                                    <th>Late Payment Fee:</th>
                                     <td class="text-end text-danger">{{ cur_symbol() }}{{ "{:,.2f}".format(saving.late_fee) }}</td>
                                 </tr>
                                 {% endif %}
@@ -133,7 +133,7 @@
                                 <i class="fas fa-{{ 'exclamation-triangle' if saving.late_fee > 0 else 'check-circle' }}"></i>
                                 <strong>Status:</strong> 
                                 {% if saving.late_fee > 0 %}
-                                This payment was made LATE and includes a 10% penalty fee.
+                                This payment was made LATE and includes a late penalty fee.
                                 {% else %}
                                 This payment was made ON TIME. Thank you for your prompt payment!
                                 {% endif %}

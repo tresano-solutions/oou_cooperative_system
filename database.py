@@ -2432,6 +2432,8 @@ def init_db():
         ('min_membership_months', '6', 'Minimum membership months for loan'),
         ('min_savings_for_loan', '50000', 'Minimum savings for loan'),
         ('loan_multiplier', '2', 'Loan multiplier of savings'),
+        ('share_unit_price', '100', 'Value of one share unit'),
+        ('asset_min_budget', '1000', 'Smallest expected spend per item on an asset request'),
         ('max_tenure_months', '18', 'Maximum loan tenure'),
         ('max_interest_rate', '11', 'Maximum loan interest rate'),
         ('insurance_rate', '1', 'Loan insurance premium rate'),

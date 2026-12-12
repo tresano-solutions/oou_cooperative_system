@@ -55,6 +55,7 @@ from asset_documents import update_asset_documents
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_documents import ensure_asset_documents
 from asset_fulfilment import activate_delivered_asset
+from coop_rules import rules
 from money import cur_code
 
 mobile_api = Blueprint('mobile_api', __name__)
@@ -1393,15 +1394,15 @@ def mobile_apply_loan():
         return jsonify({'success': False, 'error': 'You cannot select yourself as guarantor.'}), 400
 
     try:
-        eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, 6)
+        eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, rules().min_membership_months)
         if not joined_at:
             return jsonify({'success': False, 'error': 'Your join date is missing. Contact admin.'}), 400
         if not eligible_age:
-            return jsonify({'success': False, 'error': 'You must be a member for at least 6 months to apply.'}), 400
+            return jsonify({'success': False, 'error': f'You must be a member for at least {rules().min_membership_months} months to apply.'}), 400
 
         savings_balance = member_savings_balance(db, member['id'])
-        if savings_balance < 50000:
-            return jsonify({'success': False, 'error': f'Minimum savings of {cur_code()} 50,000 required.'}), 400
+        if savings_balance < rules().min_savings_for_loan:
+            return jsonify({'success': False, 'error': f'Minimum savings of {cur_code()} {rules().min_savings_for_loan:,} required.'}), 400
         if has_unpaid_loan_of_type(db, member['id'], purpose):
             return jsonify({'success': False, 'error': f'You have an unpaid {purpose} loan. Repay it fully before applying for another {purpose} loan. Other loan types can be submitted for approval.'}), 409
         max_loan = loan_limits.eligible_amount(db, savings_balance, purpose)

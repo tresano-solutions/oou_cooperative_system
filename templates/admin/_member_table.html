@@ -44,7 +44,7 @@
                     </div>
                 </td>
                 <td><span class="fw-bold text-success">{{ cur_symbol() }}{{ "{:,.2f}".format(member.total_savings|default(0)) }}</span></td>
-                <td>{{ cur_symbol() }}{{ "{:,.0f}".format(member.monthly_savings|default(5000)) }}</td>
+                <td>{{ cur_symbol() }}{{ "{:,.0f}".format(member.monthly_savings|default(coop_rules().min_savings)) }}</td>
                 <td>
                     {% if member.status == 'active' %}
                     <span class="badge bg-success">Active</span>

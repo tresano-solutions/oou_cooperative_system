@@ -27,7 +27,7 @@
                     <div class="col-md-6">
                         <div class="mb-3">
                             <label class="form-label fw-bold">Loan Amount ({{ cur_symbol() }}) *</label>
-                            <input type="number" class="form-control" name="amount" id="amount" step="1000" min="1000" required>
+                            <input type="number" class="form-control" name="amount" id="amount" step="any" min="1" required>
                             <small id="maxLoanHint" class="text-muted"></small>
                         </div>
                         <div class="mb-3">
@@ -296,9 +296,9 @@ fetch('/api/member/current')
     .then(r => r.json())
     .then(data => {
         if (data.total_savings) {
-            const maxLoan = data.total_savings * 2;
+            const maxLoan = data.total_savings * {{ coop_rules().loan_multiplier }};
             document.getElementById('maxLoanHint').innerHTML =
-                `Max eligible: <strong>{{ cur_symbol() }}${maxLoan.toLocaleString()}</strong> (2× your savings of {{ cur_symbol() }}${data.total_savings.toLocaleString()})`;
+                `Max eligible: <strong>{{ cur_symbol() }}${maxLoan.toLocaleString()}</strong> ({{ coop_rules().loan_multiplier }}× your savings of {{ cur_symbol() }}${data.total_savings.toLocaleString()})`;
             document.getElementById('amount').max = maxLoan;
         }
     })

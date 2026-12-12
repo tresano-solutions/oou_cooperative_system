@@ -935,7 +935,7 @@ function LoansScreen({ token, dashboard, reload }: { token: string; dashboard: D
           <Text style={styles.rowSub}>Enter the loan details, preview the schedule, then submit when you accept the repayment terms.</Text>
           <View style={styles.fieldBlock}>
             <Text style={styles.fieldLabel}>Amount</Text>
-            <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={styles.inputLight} placeholder="50000" />
+            <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={styles.inputLight} placeholder="Amount" />
           </View>
           <View style={styles.fieldBlock}>
             <Text style={styles.fieldLabel}>Purpose</Text>

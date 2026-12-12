@@ -66,8 +66,8 @@
                         <div class="mb-3">
                             <label class="form-label">Monthly Savings Commitment ({{ cur_symbol() }}) *</label>
                             <input type="number" class="form-control" name="monthly_savings" 
-                                   value="5000" min="5000" step="500" required>
-                            <small class="text-muted">Minimum {{ cur_symbol() }}5,000 per Bye-laws 8.2.2</small>
+                                   value="{{ coop_rules().min_savings }}" min="{{ coop_rules().min_savings }}" step="any" required>
+                            <small class="text-muted">Minimum {{ amount_text(coop_rules().min_savings) }}</small>
                         </div>
                         
                         <div class="mb-3">
@@ -111,7 +111,7 @@
                     <strong>Bye-laws Compliance:</strong>
                     <ul class="mb-0 mt-2">
                         <li>Members must be at least 18 years old (Bye-laws 4.1.e)</li>
-                        <li>Monthly savings minimum {{ cur_symbol() }}5,000 (Bye-laws 8.2.2)</li>
+                        <li>Monthly savings minimum {{ amount_text(coop_rules().min_savings) }}</li>
                         <li>Nominee designation required for death benefits (Bye-laws 4.6)</li>
                     </ul>
                 </div>

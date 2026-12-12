@@ -47,7 +47,7 @@
                         <div class="mb-3">
                             <label class="form-label" for="amount">Loan Amount ({{ cur_symbol() }})</label>
                             <input type="number" class="form-control" id="amount"
-                                   value="{{ request.args.amount or 100000 }}" min="1000" step="1000">
+                                   value="{{ request.args.amount or 100000 }}" min="1" step="any">
                             <small class="text-muted">You can borrow up to <span id="maxLoanText">—</span>.</small>
                             <div id="amountWarning" class="alert alert-warning py-2 px-3 mt-2 mb-0 small d-none"
                                  role="alert"></div>
@@ -87,11 +87,11 @@
                     <ul class="list-unstyled">
                         <li><i class="fas fa-check text-success"></i> Maximum loan:
                             {{ "%g"|format(policy.multiplier) }}× your savings</li>
-                        <li><i class="fas fa-check text-success"></i> Minimum savings required: {{ cur_symbol() }}50,000</li>
-                        <li><i class="fas fa-check text-success"></i> Membership: at least 6 months</li>
-                        <li><i class="fas fa-check text-success"></i> Interest rate: max 11% per annum</li>
-                        <li><i class="fas fa-check text-success"></i> Insurance: 1% deducted upfront</li>
-                        <li><i class="fas fa-check text-success"></i> Two guarantors required</li>
+                        <li><i class="fas fa-check text-success"></i> Minimum savings required: {{ amount_text(coop_rules().min_savings_for_loan) }}</li>
+                        <li><i class="fas fa-check text-success"></i> Membership: at least {{ coop_rules().min_membership_months }} months</li>
+                        <li><i class="fas fa-check text-success"></i> Interest rate: max {{ coop_rules().max_interest_rate }}% per annum</li>
+                        <li><i class="fas fa-check text-success"></i> Insurance: {{ coop_rules().insurance_rate }}% deducted upfront</li>
+                        <li><i class="fas fa-check text-success"></i> Guarantors required: {{ coop_rules().guarantors_required }}</li>
                     </ul>
                 </div>
             </div>

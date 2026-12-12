@@ -28,7 +28,7 @@
                     <div class="row text-center">
                         <div class="col-md-4">
                             <p class="text-muted mb-1">Current Monthly Amount</p>
-                            <h4 class="text-primary">{{ cur_symbol() }}{{ "{:,.2f}".format(member.monthly_savings or 5000) }}</h4>
+                            <h4 class="text-primary">{{ cur_symbol() }}{{ "{:,.2f}".format(member.monthly_savings or coop_rules().min_savings) }}</h4>
                         </div>
                         <div class="col-md-4">
                             <p class="text-muted mb-1">Total Savings to Date</p>
@@ -50,7 +50,7 @@
                 <div class="card-body">
                     <div class="alert alert-info">
                         <i class="fas fa-info-circle me-2"></i>
-                        <strong>Note:</strong> The minimum monthly savings is <strong>{{ cur_symbol() }}5,000</strong> as per cooperative bye-laws (section 8.2.2).
+                        <strong>Note:</strong> The minimum monthly savings is <strong>{{ amount_text(coop_rules().min_savings) }}</strong> as per cooperative bye-laws (section 8.2.2).
                         Your request will be reviewed and approved by the administrator.
                     </div>
 
@@ -60,9 +60,9 @@
                             <div class="input-group input-group-lg">
                                 <span class="input-group-text">{{ cur_symbol() }}</span>
                                 <input type="number" class="form-control" name="new_amount" id="new_amount"
-                                       min="5000" step="500" placeholder="e.g. 10000" required>
+                                       min="{{ coop_rules().min_savings }}" step="any" placeholder="e.g. 10000" required>
                             </div>
-                            <small class="text-muted">Minimum: {{ cur_symbol() }}5,000 | Enter the full monthly amount you wish to contribute</small>
+                            <small class="text-muted">Minimum: {{ amount_text(coop_rules().min_savings) }} | Enter the full monthly amount you wish to contribute</small>
                         </div>
 
                         <!-- Live comparison -->
@@ -71,7 +71,7 @@
                                 <div class="row text-center">
                                     <div class="col-4">
                                         <small class="text-muted">Current Amount</small>
-                                        <h5 class="text-secondary" id="compCurrent">{{ cur_symbol() }}{{ "{:,.2f}".format(member.monthly_savings or 5000) }}</h5>
+                                        <h5 class="text-secondary" id="compCurrent">{{ cur_symbol() }}{{ "{:,.2f}".format(member.monthly_savings or coop_rules().min_savings) }}</h5>
                                     </div>
                                     <div class="col-4 d-flex align-items-center justify-content-center">
                                         <i class="fas fa-arrow-right fa-2x text-primary"></i>
@@ -135,7 +135,7 @@
 
 {% block extra_js %}
 <script>
-const currentAmount = {{ member.monthly_savings or 5000 }};
+const currentAmount = {{ member.monthly_savings or coop_rules().min_savings }};
 const amountInput   = document.getElementById('new_amount');
 const submitBtn     = document.getElementById('submitBtn');
 const confirmCheck  = document.getElementById('confirmCheck');
@@ -145,7 +145,7 @@ const changeBadge   = document.getElementById('changeBadge');
 
 function updateComparison() {
     const val = parseFloat(amountInput.value) || 0;
-    if (val >= 5000) {
+    if (val >= {{ coop_rules().min_savings }}) {
         compCard.style.display = '';
         compNew.textContent = '{{ cur_symbol() }}' + val.toLocaleString('en-NG', {minimumFractionDigits: 2});
         const diff = val - currentAmount;
@@ -167,7 +167,7 @@ function updateComparison() {
 
 function toggleSubmit() {
     const val = parseFloat(amountInput.value) || 0;
-    submitBtn.disabled = !(val >= 5000 && confirmCheck.checked);
+    submitBtn.disabled = !(val >= {{ coop_rules().min_savings }} && confirmCheck.checked);
 }
 
 amountInput.addEventListener('input', updateComparison);

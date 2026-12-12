@@ -7,6 +7,7 @@ from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 import sqlite3 as sql
 from database import get_db
+from coop_rules import amount_text, rules
 from money import cur_symbol
 
 class User(UserMixin):
@@ -150,16 +151,17 @@ class Member:
     @property
     def can_apply_for_loan(self):
         """Check if member qualifies for loan (Bye-laws 9.4.1)"""
-        if self.total_savings < 50000:
-            return False, f"Minimum savings of {cur_symbol()}50,000 required. Current: {cur_symbol()}{self.total_savings:,.2f}"
-        if self.membership_duration_months < 6:
-            return False, f"Minimum 6 months membership required. Current: {int(self.membership_duration_months)} months"
+        current = rules()
+        if self.total_savings < current.min_savings_for_loan:
+            return False, f"Minimum savings of {amount_text(current.min_savings_for_loan)} required. Current: {cur_symbol()}{self.total_savings:,.2f}"
+        if self.membership_duration_months < current.min_membership_months:
+            return False, f"Minimum {current.min_membership_months} months membership required. Current: {int(self.membership_duration_months)} months"
         return True, "Qualified"
     
     @property
     def max_loan_amount(self):
-        """Calculate maximum loan amount (2x savings)"""
-        return self.total_savings * 2
+        """Savings multiplied by the cooperative's loan multiplier."""
+        return self.total_savings * rules().loan_multiplier
     
     @property
     def outstanding_loans(self):

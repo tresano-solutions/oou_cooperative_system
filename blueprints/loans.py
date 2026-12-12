@@ -34,6 +34,7 @@ import loan_alerts as la
 import permissions as la_permissions
 from loan_pdf import build_loan_application_pdf
 from delinquency import portfolio_delinquency
+from coop_rules import amount_text, rules
 from money import cur_symbol
 
 loans = Blueprint('loans', __name__)
@@ -705,19 +706,19 @@ def apply_loan():
                 flash('Member not found.', 'danger')
                 return redirect(url_for('loans.apply_loan'))
 
-            eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, 6)
+            eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, rules().min_membership_months)
             if not joined_at:
                 flash('Member join date is missing. Please contact admin.', 'danger')
                 return redirect(url_for('members.member_details', member_id=member_id))
             if not eligible_age:
-                flash('Member must be registered for at least 6 months.', 'danger')
+                flash(f'Member must be registered for at least {rules().min_membership_months} months.', 'danger')
                 return redirect(url_for('members.member_details', member_id=member_id))
 
             # Eligibility uses the savings ledger (source of truth), not the
             # cached members.total_savings column, which can drift.
             savings_balance = member_savings_balance(db, member_id)
-            if savings_balance < 50000:
-                flash(f'Minimum savings of {cur_symbol()}50,000 required (current: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
+            if savings_balance < rules().min_savings_for_loan:
+                flash(f'Minimum savings of {amount_text(rules().min_savings_for_loan)} required (current: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
                 return redirect(url_for('members.member_details', member_id=member_id))
 
             if has_unpaid_loan_of_type(db, member_id, purpose):

@@ -92,7 +92,7 @@
                             </h2>
                             <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
                                 <div class="accordion-body text-muted">
-                                    Use the <strong>Apply for Loan</strong> button in your portal. You need at least 6 months membership and minimum savings of {{ cur_symbol() }}50,000. Loans are approved within 3–5 working days.
+                                    Use the <strong>Apply for Loan</strong> button in your portal. You need at least {{ coop_rules().min_membership_months }} months membership and minimum savings of {{ amount_text(coop_rules().min_savings_for_loan) }}. Loans are approved within 3–5 working days.
                                 </div>
                             </div>
                         </div>
@@ -104,7 +104,7 @@
                             </h2>
                             <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                                 <div class="accordion-body text-muted">
-                                    You can borrow up to <strong>2× your total savings</strong>, subject to approval and fund availability.
+                                    You can borrow up to <strong>{{ coop_rules().loan_multiplier }}× your total savings</strong>, subject to approval and fund availability.
                                 </div>
                             </div>
                         </div>
@@ -128,7 +128,7 @@
                             </h2>
                             <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                                 <div class="accordion-body text-muted">
-                                    Dividends are based on your average savings balance and the cooperative's annual surplus. At least 50% of surplus is distributed as dividends to members.
+                                    Dividends are based on your average savings balance and the cooperative's annual surplus. At least {{ coop_rules().dividend_rate }}% of surplus is distributed as dividends to members.
                                 </div>
                             </div>
                         </div>
@@ -140,7 +140,7 @@
                             </h2>
                             <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
                                 <div class="accordion-body text-muted">
-                                    Savings paid after the 10th of each month attract a <strong>10% late fee</strong> on the monthly contribution amount, as per bye-law 8.2.3.
+                                    Savings paid after the {{ coop_rules().due_day_text }} of each month attract a <strong>{{ coop_rules().late_fee_percent }}% late fee</strong> on the monthly contribution amount.
                                 </div>
                             </div>
                         </div>

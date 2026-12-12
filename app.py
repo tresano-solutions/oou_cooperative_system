@@ -12,6 +12,7 @@ from flask_login import LoginManager, current_user, logout_user
 from database import init_db, get_db, close_db
 from extensions import csrf
 import money
+import coop_rules
 from crypto import encryption_enabled
 from security import end_web_session, session_is_valid, log_audit, STAFF_ROLES, two_factor_enforced
 from utils import User, member_for_user, new_submission_token
@@ -212,6 +213,7 @@ def _version_static_urls(endpoint, values):
 
 
 money.init_app(app)
+coop_rules.init_app(app)
 
 
 @app.template_filter('fmtdt')

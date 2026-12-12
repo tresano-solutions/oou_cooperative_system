@@ -338,15 +338,15 @@
                                 <div class="mb-3">
                                     <label class="form-label">Minimum Monthly Savings ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="min_savings" 
-                                           value="{{ settings.min_savings|default(5000) }}" min="1000" step="500">
-                                    <small class="text-muted">Bye-laws 8.2.2: Minimum {{ cur_symbol() }}5,000</small>
+                                           value="{{ settings.min_savings|default(5000) }}" min="0" step="any">
+                                    <small class="text-muted">Smallest monthly contribution your bye-laws allow. 0 = no minimum.</small>
                                 </div>
                                 
                                 <div class="mb-3">
                                     <label class="form-label">Savings Due Day of Month</label>
                                     <input type="number" class="form-control" name="savings_due_day"
                                            value="{{ settings.savings_due_day|default(10) }}" min="1" max="28">
-                                    <small class="text-muted">Bye-laws 8.2.7: Due on or before 10th day</small>
+                                    <small class="text-muted">Contributions paid after this day of the month are late.</small>
                                 </div>
 
                                 <div class="mb-3">
@@ -357,10 +357,24 @@
                                 </div>
                                 
                                 <div class="mb-3">
+                                    <label class="form-label" for="share_unit_price">Value of One Share Unit ({{ cur_symbol() }})</label>
+                                    <input type="number" class="form-control" id="share_unit_price" name="share_unit_price"
+                                           value="{{ settings.share_unit_price|default(100) }}" min="0" step="any">
+                                    <small class="text-muted">Used to show what a member's share units are worth.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="asset_min_budget">Smallest Asset Request per Item ({{ cur_symbol() }})</label>
+                                    <input type="number" class="form-control" id="asset_min_budget" name="asset_min_budget"
+                                           value="{{ settings.asset_min_budget|default(1000) }}" min="0" step="any">
+                                    <small class="text-muted">Lowest expected spend a member may enter on an asset request. 0 = no minimum.</small>
+                                </div>
+
+                                <div class="mb-3">
                                     <label class="form-label">Late Fee Percentage (%)</label>
                                     <input type="number" class="form-control" name="late_fee_percent" 
                                            value="{{ settings.late_fee_percent|default(10) }}" min="0" max="50" step="0.5">
-                                    <small class="text-muted">Bye-laws 8.2.8: 10% flat on amount due</small>
+                                    <small class="text-muted">Flat percentage of the amount due. 0 = no late fee.</small>
                                 </div>
                                 
                                 <div class="mb-3">
@@ -419,21 +433,21 @@
                                     <label class="form-label">Minimum Membership Period (months)</label>
                                     <input type="number" class="form-control" name="min_membership_months" 
                                            value="{{ settings.min_membership_months|default(6) }}" min="0" max="24">
-                                    <small class="text-muted">Bye-laws 9.4.1: Minimum 6 months</small>
+                                    <small class="text-muted">How long someone must be a member before borrowing. 0 = no wait.</small>
                                 </div>
                                 
                                 <div class="mb-3">
                                     <label class="form-label">Minimum Savings for Loan ({{ cur_symbol() }})</label>
                                     <input type="number" class="form-control" name="min_savings_for_loan" 
-                                           value="{{ settings.min_savings_for_loan|default(50000) }}" min="0" step="1000">
-                                    <small class="text-muted">Bye-laws 9.4.1: Minimum {{ cur_symbol() }}50,000</small>
+                                           value="{{ settings.min_savings_for_loan|default(50000) }}" min="0" step="any">
+                                    <small class="text-muted">Savings a member needs before applying. 0 = no minimum.</small>
                                 </div>
                                 
                                 <div class="mb-3">
                                     <label class="form-label">Loan Multiplier (x savings)</label>
                                     <input type="number" class="form-control" name="loan_multiplier" 
                                            value="{{ settings.loan_multiplier|default(2) }}" min="1" max="5" step="0.5">
-                                    <small class="text-muted">Bye-laws 4.4: Limited to 2x savings</small>
+                                    <small class="text-muted">A member may borrow up to this many times their savings.</small>
                                 </div>
                                 
                                 <div class="mb-3">

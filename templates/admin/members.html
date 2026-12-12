@@ -217,9 +217,9 @@
                         <div class="input-group">
                             <span class="input-group-text">{{ cur_symbol() }}</span>
                             <input type="number" class="form-control" name="amount" id="savings_amount"
-                                   min="5000" step="100" value="5000" required>
+                                   min="{{ coop_rules().min_savings }}" step="any" value="{{ coop_rules().min_savings }}" required>
                         </div>
-                        <small class="text-muted">Minimum: {{ cur_symbol() }}5,000 (Bye-laws 8.2.2)</small>
+                        <small class="text-muted">Minimum: {{ amount_text(coop_rules().min_savings) }}</small>
                     </div>
                     
                     <div class="mb-3">
@@ -252,7 +252,7 @@
                     
                     <div class="alert alert-info" id="lateFeeAlert">
                         <i class="fas fa-info-circle"></i>
-                        <strong>Note:</strong> A 10% late fee (<span id="lateFeeAmount">{{ cur_symbol() }}0</span>) will be applied if payment is after the 10th.
+                        <strong>Note:</strong> A {{ coop_rules().late_fee_percent }}% late fee (<span id="lateFeeAmount">{{ cur_symbol() }}0</span>) will be applied if payment is after the 10th.
                     </div>
                     
                     <div class="alert alert-success d-none" id="receiptAlert">
@@ -335,7 +335,7 @@ function showSavingsModal(memberId, memberName) {
     
     amountInput.addEventListener('input', function() {
         const amount = parseFloat(this.value) || 0;
-        const lateFee = amount * 0.10;
+        const lateFee = amount * {{ coop_rules().late_fee_percent / 100 }};
         lateFeeSpan.textContent = '{{ cur_symbol() }}' + lateFee.toLocaleString(undefined, {minimumFractionDigits: 2});
     });
     
@@ -456,9 +456,9 @@ function exportMembers() {
 // Validate savings form
 document.getElementById('savingsForm')?.addEventListener('submit', function(e) {
     const amount = document.getElementById('savings_amount').value;
-    if (amount < 5000) {
+    if (Number(amount) < {{ coop_rules().min_savings }}) {
         e.preventDefault();
-        alert('Minimum savings amount is {{ cur_symbol() }}5,000');
+        alert('Minimum savings amount is {{ amount_text(coop_rules().min_savings) }}');
     }
 });
 </script>

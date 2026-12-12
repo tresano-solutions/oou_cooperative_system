@@ -19,6 +19,7 @@ from security import generate_account_setup_token
 import portal_access
 from utils import (role_required, validate_image, audit, notify_member,
                    member_prefix, coop_name, parse_member_joined)
+from coop_rules import rules
 from money import cur_symbol
 
 members = Blueprint('members', __name__)
@@ -245,7 +246,7 @@ def add_member():
                 request.form.get('date_of_birth', '').strip() or None,
                 request.form.get('nominee_name', ''),
                 request.form.get('nominee_relationship', ''),
-                float(request.form.get('monthly_savings') or 5000),
+                float(request.form.get('monthly_savings') or rules().min_savings),
                 'active'
             ))
             db.commit()
@@ -379,13 +380,13 @@ def edit_member(member_id):
                 request.form.get('date_of_birth', '').strip() or None,
                 request.form.get('nominee_name', ''),
                 request.form.get('nominee_relationship', ''),
-                float(request.form.get('monthly_savings') or 5000),
+                float(request.form.get('monthly_savings') or rules().min_savings),
                 request.form.get('status', 'active'),
                 joined_value,
                 member_id
             ))
             old_joined = str(member['date_joined'] or '')[:10]
-            new_savings = float(request.form.get('monthly_savings') or 5000)
+            new_savings = float(request.form.get('monthly_savings') or rules().min_savings)
             if new_savings != float(member['monthly_savings'] or 0):
                 audit(db, 'CHANGE_MONTHLY_SAVINGS', 'members',
                       f'Member {member_id}: monthly savings changed from {member["monthly_savings"]} to {new_savings}',
@@ -582,7 +583,7 @@ def bulk_upload_members():
 
                     address        = row.get('address', '').strip()
                     occupation     = row.get('occupation', '').strip()
-                    monthly_savings = float(row.get('monthly_savings', 5000))
+                    monthly_savings = float(row.get('monthly_savings') or rules().min_savings)
                     joined_raw      = row.get('date_joined', '').strip()
                     date_joined     = parse_member_joined(joined_raw) if joined_raw else datetime.now()
                     if joined_raw and not date_joined:

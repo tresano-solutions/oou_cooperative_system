@@ -19,6 +19,7 @@ from utils import (finite_float, role_required, audit, validate_image, logo_data
 from ledger import (post_journal_required, get_default_cash_account, OPERATING_EXPENSES, FEE_INCOME,
                     HONORARIUM)
 import permissions as perms
+import coop_rules
 import loan_limits
 from money import CURRENCIES, currency_locked, cur_code, cur_symbol, forget_cached_currency
 
@@ -75,6 +76,8 @@ _DEFAULT_SETTINGS = {
     'min_membership_months': '6',
     'min_savings_for_loan': '50000',
     'loan_multiplier': '2',
+    'share_unit_price': '100',
+    'asset_min_budget': '1000',
     'max_tenure_months': '18',
     'max_interest_rate': '11',
     'insurance_rate': '1',
@@ -458,6 +461,7 @@ def update_settings():
 
     try:
         loan_limits.validate_settings(request.form)
+        coop_rules.validate_settings(request.form)
         updated = 0
         ignored = []
         settings_group = request.form.get('_settings_group', '')
@@ -496,6 +500,7 @@ def update_settings():
             updated += 1
         db.commit()
         forget_cached_currency()
+        coop_rules.forget_cached_rules()
         audit(db, 'UPDATE_SETTINGS', 'settings', f'System settings updated ({updated} keys)')
         if ignored:
             flash(f'Ignored unsupported setting keys: {", ".join(sorted(set(ignored)))}', 'warning')

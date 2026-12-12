@@ -9,6 +9,7 @@ Two surfaces:
 """
 from flask import Blueprint, render_template, request, jsonify
 from flask_login import login_required
+from coop_rules import amount_text, rules
 from money import cur_symbol
 
 help_bp = Blueprint('help_bp', __name__, url_prefix='/help')
@@ -225,8 +226,8 @@ ARTICLES = [
             {
                 'head':  'Tips',
                 'tips':  [
-                    'Members must have been registered for at least 6 months and have ₦50,000+ in savings to qualify.',
-                    'Maximum loan = 2 × total savings.',
+                    'Members must have been registered for at least [[months]] months and have [[loan_savings]]+ in savings to qualify.',
+                    'Maximum loan = [[multiplier]] × total savings.',
                     'Only one active loan is allowed per member at a time.',
                 ],
             },
@@ -254,10 +255,10 @@ ARTICLES = [
             {
                 'head':  'Eligibility checks (automatic)',
                 'steps': [
-                    'Member must have been registered ≥ 6 months.',
-                    'Total savings must be ≥ ₦50,000.',
+                    'Member must have been registered ≥ [[months]] months.',
+                    'Total savings must be ≥ [[loan_savings]].',
                     'No existing active loan.',
-                    'Amount must not exceed 2 × total savings.',
+                    'Amount must not exceed [[multiplier]] × total savings.',
                 ],
             },
             {
@@ -615,8 +616,8 @@ ARTICLES = [
             {
                 'head':  'Before you apply — eligibility',
                 'steps': [
-                    'You must have been a member for at least <b>6 months</b>.',
-                    'Your total savings must be at least <b>₦50,000</b>.',
+                    'You must have been a member for at least <b>[[months]] months</b>.',
+                    'Your total savings must be at least <b>[[loan_savings]]</b>.',
                     'You must have <b>no existing active loan</b>.',
                     'The amount you request cannot exceed <b>2 × your total savings</b>.',
                 ],
@@ -1581,12 +1582,17 @@ for _art in ARTICLES:
 
 
 def _local(value):
-    """Article text is written with ₦; show the cooperative's own currency."""
-    symbol = cur_symbol()
-    if symbol == '₦':
-        return value
+    """Fill in the cooperative's own limits, and show its currency for ₦."""
     if isinstance(value, str):
-        return value.replace('₦', symbol).replace('every naira', 'every amount')
+        if '[[' in value:
+            current = rules()
+            value = (value.replace('[[months]]', str(current.min_membership_months))
+                          .replace('[[loan_savings]]', amount_text(current.min_savings_for_loan))
+                          .replace('[[multiplier]]', str(current.loan_multiplier)))
+        symbol = cur_symbol()
+        if symbol != '₦':
+            value = value.replace('₦', symbol).replace('every naira', 'every amount')
+        return value
     if isinstance(value, dict):
         return {k: _local(v) for k, v in value.items()}
     if isinstance(value, list):

@@ -8,10 +8,10 @@ from utils import finite_float
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_schemes import finance_terms
 from database import last_insert_id
+from coop_rules import amount_text, rules
 from money import cur_symbol
 
 MAX_QUANTITY = 20
-MIN_BUDGET = 1000                    # per item, naira
 PREFERENCE_LIMITS = {'requested_brand': 100, 'requested_model': 100,
                      'requested_size_spec': 160, 'requested_notes': 500}
 
@@ -65,9 +65,9 @@ def read_income(form):
 
 
 def check_item(product, quantity, expected):
-    if quantity < 1 or quantity > MAX_QUANTITY or expected < MIN_BUDGET:
+    if quantity < 1 or quantity > MAX_QUANTITY or expected <= 0 or expected < rules().asset_min_budget:
         raise AssetRequestError(
-            f'Check the quantity (1 to {MAX_QUANTITY}) and expected spend (at least {cur_symbol()}{MIN_BUDGET:,}) '
+            f'Check the quantity (1 to {MAX_QUANTITY}) and expected spend (at least {amount_text(rules().asset_min_budget)}) '
             f'for {product["name"]}.', 'invalid_items')
 
 

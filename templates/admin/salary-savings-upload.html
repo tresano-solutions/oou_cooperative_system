@@ -55,7 +55,7 @@
                     <div class="form-check">
                         <input class="form-check-input" type="checkbox" name="apply_late_fee" id="applyLateFee">
                         <label class="form-check-label" for="applyLateFee">
-                            Apply 10% late fee to rows dated after the 10th
+                            Apply {{ coop_rules().late_fee_percent }}% late fee to rows dated after the {{ coop_rules().due_day_text }}
                         </label>
                     </div>
                 </div>

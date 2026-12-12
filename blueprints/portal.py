@@ -25,6 +25,7 @@ from utils import (finite_float, audit, notify_member, notify, compute_loan_sche
 import loan_workflow as lw
 import loan_alerts as la
 from loan_pdf import build_loan_application_pdf
+from coop_rules import amount_text, rules
 from money import cur_code, cur_symbol
 
 portal = Blueprint('portal', __name__)
@@ -50,7 +51,7 @@ def _member_extras(member, db):
     d['total_contributions'] = round(ledger_balance + d['share_capital'], 2)
     keys = member.keys() if hasattr(member, 'keys') else d.keys()
     d['shares']      = d.get('shares') or 0
-    d['shares_value'] = d['shares'] * 100   # ₦100 per share unit
+    d['shares_value'] = d['shares'] * rules().share_unit_price
     dj = member['date_joined']
     if isinstance(dj, str):
         try:
@@ -315,7 +316,7 @@ def my_savings():
     month_savings   = sum(float(s['amount'] or 0) for s in all_savings
                           if s['month'] == current_month)
     year_pct   = round(year_savings  / total_savings * 100 if total_savings > 0 else 0, 1)
-    mo_target  = float(member['monthly_savings'] or 5000)
+    mo_target  = float(member['monthly_savings'] or rules().min_savings)
     mo_pct     = round(month_savings / mo_target * 100 if mo_target > 0 else 0, 1)
 
     # Yearly breakdown table
@@ -884,18 +885,18 @@ def apply_loan_member():
             return redirect(url_for('portal.apply_loan_member'))
 
         try:
-            eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, 6)
+            eligible_age, joined_at, _days_as_member = member_has_minimum_membership(member, rules().min_membership_months)
             if not joined_at:
                 flash('Your join date is missing. Please contact admin.', 'danger')
                 return redirect(url_for('portal.apply_loan_member'))
             if not eligible_age:
-                flash('You must be a member for at least 6 months to apply for a loan.', 'danger')
+                flash(f'You must be a member for at least {rules().min_membership_months} months to apply for a loan.', 'danger')
                 return redirect(url_for('portal.apply_loan_member'))
 
             # Eligibility uses the savings ledger (source of truth).
             savings_balance = member_savings_balance(db, member['id'])
-            if savings_balance < 50000:
-                flash(f'Minimum savings of {cur_symbol()}50,000 required (yours: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
+            if savings_balance < rules().min_savings_for_loan:
+                flash(f'Minimum savings of {amount_text(rules().min_savings_for_loan)} required (yours: {cur_symbol()}{savings_balance:,.2f}).', 'danger')
                 return redirect(url_for('portal.apply_loan_member'))
 
             if has_unpaid_loan_of_type(db, member['id'], purpose):
@@ -1020,8 +1021,8 @@ def change_savings_request():
 
         try:
             new_amount_val = float(new_amount)
-            if new_amount_val < 5000:
-                flash(f'Minimum monthly savings is {cur_symbol()}5,000 (bye-laws 8.2.2).', 'danger')
+            if new_amount_val <= 0 or new_amount_val < rules().min_savings:
+                flash(f'Minimum monthly savings is {amount_text(rules().min_savings)}.', 'danger')
                 return redirect(url_for('portal.change_savings_request'))
 
             current_amt = float(member['monthly_savings'] or 0)
