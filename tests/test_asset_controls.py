@@ -707,6 +707,24 @@ class AssetControlTests(unittest.TestCase):
         self.act(order_id, action='approve')
         self.assertEqual(self.order(order_id)['approval_stage'], 'secretary')
 
+    # -- several items on one request ---------------------------------------------------------------
+    def test_several_items_on_one_request_become_one_loan_for_the_total(self):
+        order_id = self.make_order('ready_for_receipt', selling_subtotal=740000, total_repayment=814000,
+                                   monthly_repayment=135666.67, delivery_fee_status='paid')
+        with app.app_context():
+            db = get_db()
+            db.execute("""INSERT INTO asset_order_items (order_id,product_id,product_name,quantity,unit_selling_price,
+                expected_unit_spend) VALUES (?,?,?,2,120000,120000)""", (order_id, self.product_id, 'Standing fan'))
+            db.commit()
+        self.login('member')
+        page = self.client.get(f'/asset-schemes/orders/{order_id}').text
+        self.assertIn('All 2 items together (one loan)', page)
+        self.client.post(f'/asset-schemes/orders/{order_id}/confirm-receipt')
+        with app.app_context():
+            loans = get_db().execute('SELECT amount,total_repayment FROM loans WHERE member_id=?',
+                                     (self.member_id,)).fetchall()
+        self.assertEqual([(l['amount'], l['total_repayment']) for l in loans], [(740000, 814000)])
+
     # -- finding requests ---------------------------------------------------------------------------
     def test_the_request_list_filters_by_status_campaign_and_search(self):
         import re
