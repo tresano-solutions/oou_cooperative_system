@@ -107,3 +107,24 @@ def review(db, member, new_monthly, new_total, repayment_method='', exclude_orde
         flags.append('Repayment is by salary deduction: confirm the deduction with HR before the loan starts.')
     clean = figures['passes'] is True and figures['verified'] and advice.startswith('Recommendation: approve')
     return ('eligible' if clean else 'review'), ' | '.join([advice] + flags)
+
+
+def decision_covers(order):
+    """True when the member has been told they qualify, for a repayment at least as large as the
+    one now on the order. A dearer quote needs a fresh decision."""
+    return (order['affordability_decision'] == 'passed'
+            and _num(order['monthly_repayment']) <= _num(order['affordability_monthly']) + 0.01)
+
+
+def decision_message(figures, passed, officer_note, price=None):
+    """What the member is told. Their own figures only, never the officers' recommendation."""
+    on = f' (a price of ₦{price:,.2f})' if price else ''
+    if passed:
+        text = (f'You pass the take-home check for a repayment of ₦{figures["new_monthly"]:,.2f} a month{on}. '
+                'Your request can now go ahead.')
+    else:
+        text = (f'Your request does not pass the take-home check. With a repayment of '
+                f'₦{figures["new_monthly"]:,.2f} a month{on} you would have ₦{figures["left"]:,.2f} left, and at '
+                f'least ₦{figures["minimum"]:,.2f} (half of your monthly pay) is needed.')
+    return f'{text} {officer_note}'.strip()
+

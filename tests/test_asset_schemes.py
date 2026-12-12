@@ -187,7 +187,7 @@ def test_request_quote_acceptance_gate():
     assert client.post('/login', data={'username': admin_username, 'password': 'AssetAdminPass123!'}).status_code in (302, 303)
     manage_page = client.get('/asset-schemes/manage')
     assert manage_page.status_code == 200
-    assert b'Requests, quotations and fulfilment' in manage_page.data
+    assert b'id="requests"' in manage_page.data
     assert b'Master appliance library' in manage_page.data
     assert b'asset-scheme-campaign-v1.png' in manage_page.data
     assert b'Preview member experience' in manage_page.data
@@ -244,6 +244,11 @@ def test_request_quote_acceptance_gate():
     with app.app_context():
         count = get_db().execute('SELECT COUNT(*) FROM asset_products WHERE campaign_id=?', (campaign_id,)).fetchone()[0]
         assert count == 2
+    with app.app_context():       # the officer has told both requests they pass the take-home check
+        db = get_db()
+        db.execute("UPDATE asset_orders SET affordability_decision='passed',affordability_monthly=1000000000 "
+                   'WHERE id IN (?,?)', (order_id, mobile_order_id))
+        db.commit()
     response = client.post(f'/asset-schemes/orders/{order_id}/action', data={
         'action': 'quote', 'quoted_supplier_cost': '450000',
         'quoted_selling_price': '500000', 'quoted_delivery_fee': '15000',

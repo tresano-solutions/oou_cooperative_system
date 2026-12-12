@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 import unittest
+import io
 import uuid
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -69,7 +70,8 @@ class AssetControlTests(unittest.TestCase):
         values = dict(selling_subtotal=500000, annual_interest_rate=20, tenure_months=6, interest_amount=50000,
                       total_repayment=550000, monthly_repayment=91666.67, repayment_method='salary_deduction',
                       expected_spend=500000, procurement_cost=450000, quote_status='accepted' if accepted else 'quoted',
-                      delivery_fee=0, delivery_fee_status='unpaid', signature_name='Asset Member', terms_accepted=1)
+                      delivery_fee=0, delivery_fee_status='unpaid', signature_name='Asset Member', terms_accepted=1,
+                      affordability_decision='passed', affordability_monthly=1000000000)
         values.update(columns)
         with app.app_context():
             db = get_db()
@@ -610,6 +612,100 @@ class AssetControlTests(unittest.TestCase):
                                      (self.member_id,)).fetchone()
         self.assertEqual((order['income_type'], float(order['take_home_pay']), order['preferred_route']),
                          ('other', 250000.0, 'cash'))
+
+    # -- the take-home decision and appeal ----------------------------------------------------------
+    def verify_income(self, order_id, take_home, net=300000):
+        self.login('treasurer')
+        self.client.post(f'/asset-schemes/orders/{order_id}/income-check', data={
+            'income_type': 'salary', 'verified_net_pay': net, 'verified_take_home': take_home,
+            'income_check_note': 'Checked against the payslip.'})
+
+    def decide(self, order_id, decision, note='Seen the payslip for last month.'):
+        self.login('treasurer')
+        return self.client.post(f'/asset-schemes/orders/{order_id}/affordability-decision',
+                                data={'decision': decision, 'decision_note': note})
+
+    def appeal(self, order_id, name='payslip.pdf', content=b'%PDF-1.4 proof'):
+        self.login('member')
+        return self.client.post(f'/asset-schemes/orders/{order_id}/appeal', content_type='multipart/form-data',
+                                data={'appeal_note': 'My pay went up last month.',
+                                      'proof': (io.BytesIO(content), name)})
+
+    def test_nothing_is_quoted_until_the_member_is_told_they_qualify(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False, affordability_decision='')
+        quote = {'action': 'quote', 'quoted_supplier_cost': '400000', 'quoted_selling_price': '500000'}
+        self.login('treasurer')
+        self.act(order_id, **quote)
+        self.assertEqual(self.order(order_id)['status'], 'sourcing_quote')
+        self.decide(order_id, 'passed')                    # no verified figures yet
+        self.assertFalse(self.order(order_id)['affordability_decision'])
+        self.verify_income(order_id, 280000)
+        self.decide(order_id, 'passed')
+        self.assertEqual(self.order(order_id)['affordability_decision'], 'passed')
+        self.act(order_id, **quote)
+        self.assertEqual(self.order(order_id)['status'], 'awaiting_member_quote')
+        self.login('member')
+        page = self.client.get(f'/asset-schemes/orders/{order_id}').text
+        self.assertIn('You pass the take-home check', page)
+        self.assertNotIn('Recommendation:', page)
+
+    def test_a_declined_member_appeals_with_proof_and_can_then_qualify(self):
+        order_id = self.make_order('submitted', stage='secretary', affordability_decision='')
+        self.verify_income(order_id, 160000)               # 160,000 less 91,667 is under half of 300,000
+        self.decide(order_id, 'declined', note='')         # a reason is required
+        self.assertFalse(self.order(order_id)['affordability_decision'])
+        self.decide(order_id, 'declined')
+        self.login('secretary')
+        self.act(order_id, action='approve')
+        self.assertEqual(self.order(order_id)['approval_stage'], 'secretary')
+        self.appeal(order_id, name='payslip.exe')
+        self.appeal(order_id, content=b'not really a pdf')
+        self.assertEqual(self.order(order_id)['affordability_decision'], 'declined')
+        self.appeal(order_id)
+        self.assertEqual(self.order(order_id)['affordability_decision'], 'appealed')
+        with app.app_context():
+            files = get_db().execute('SELECT id FROM asset_appeal_files WHERE order_id=?', (order_id,)).fetchall()
+        self.assertEqual(len(files), 1)
+        proof = self.client.get(f'/asset-schemes/orders/{order_id}/proof/{files[0]["id"]}')
+        self.assertEqual(proof.data, b'%PDF-1.4 proof')
+        self.assertIn('attachment', proof.headers['Content-Disposition'])
+        self.login('treasurer')
+        self.assertIn(self.order(order_id)['order_number'], self.client.get('/asset-schemes/manage?view=appeal').text)
+        self.verify_income(order_id, 260000)
+        self.decide(order_id, 'passed')
+        self.login('secretary')
+        self.act(order_id, action='approve')
+        self.assertEqual(self.order(order_id)['approval_stage'], 'treasurer')
+
+    def test_declining_again_after_an_appeal_closes_the_request(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False, affordability_decision='')
+        self.verify_income(order_id, 160000)
+        self.decide(order_id, 'declined')
+        self.appeal(order_id)
+        self.decide(order_id, 'declined', note='The slip shows the same take-home.')
+        self.assertEqual(self.order(order_id)['status'], 'rejected')
+        self.appeal(order_id)
+        self.assertEqual(self.order(order_id)['status'], 'rejected')
+
+    def test_the_check_can_use_a_confirmed_price_instead_of_the_budget(self):
+        order_id = self.make_order('sourcing_quote', stage='quote', accepted=False, affordability_decision='')
+        self.verify_income(order_id, 230000)          # budget repayment 91,667 leaves under half of 300,000
+        self.assertIn('Dearest price that fits', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+        self.login('treasurer')
+        self.client.post(f'/asset-schemes/orders/{order_id}/affordability-decision',
+                         data={'decision': 'passed', 'assessed_price': '400000', 'decision_note': ''})
+        order = self.order(order_id)
+        self.assertEqual(order['affordability_decision'], 'passed')
+        self.assertAlmostEqual(order['affordability_monthly'], 73333.33, places=2)
+        self.assertIn('400,000.00', order['affordability_message'])
+        self.act(order_id, action='quote', quoted_supplier_cost='300000', quoted_selling_price='400000')
+        self.assertEqual(self.order(order_id)['status'], 'awaiting_member_quote')
+
+    def test_a_dearer_price_needs_a_fresh_decision(self):
+        order_id = self.make_order('submitted', stage='secretary', affordability_monthly=50000)
+        self.login('secretary')
+        self.act(order_id, action='approve')
+        self.assertEqual(self.order(order_id)['approval_stage'], 'secretary')
 
     # -- finding requests ---------------------------------------------------------------------------
     def test_the_request_list_filters_by_status_campaign_and_search(self):

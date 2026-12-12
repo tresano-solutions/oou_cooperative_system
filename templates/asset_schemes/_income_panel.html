@@ -12,6 +12,7 @@
     <tr class="fw-bold"><td>Left after</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.left) }}</td></tr>
     <tr><td>Minimum (half)</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.minimum) }}</td></tr>
     <tr><td>Largest repayment that fits</td><td class="text-end">₦{{ '{:,.2f}'.format(figures.max_repayment) }}</td></tr>
+    <tr><td>Dearest price that fits</td><td class="text-end">₦{{ '{:,.0f}'.format(figures.max_price) }}</td></tr>
   </tbody></table>
   {% endif %}
   <div class="mb-2">{{ 'Confirmed by an officer: ' ~ order.income_check_note if figures.verified else "These are the member's own figures, not yet confirmed." }}</div>
@@ -34,5 +35,33 @@
     <textarea class="form-control form-control-sm mb-2" name="income_check_note" required minlength="10" placeholder="How you checked: payslip, bank alert, trade records…">{{ order.income_check_note or '' }}</textarea>
     <button class="btn btn-sm btn-primary w-100">Save and update the recommendation</button>
   </form></details>
+  {% endif %}
+  <hr>
+  <div class="fw-bold mb-1">Decision sent to the member</div>
+  {% set decision = order.affordability_decision %}
+  {% if decision in ['passed', 'declined'] %}
+    <div class="alert alert-{{ 'success' if decision == 'passed' else 'danger' }} d-block py-2 mb-2"><strong>{{ 'Qualifies' if decision == 'passed' else 'Does not qualify' }}</strong>
+      <div>{{ order.affordability_message }}</div></div>
+    {% if decision == 'passed' and not decision_covers %}<div class="alert alert-warning py-2 mb-2">The repayment is now higher than the member was told. Send a new decision before approval.</div>{% endif %}
+    {% if decision == 'declined' and order.status != 'rejected' %}<div class="text-muted mb-2">The member can appeal with proof. Nothing moves forward until they qualify.</div>{% endif %}
+  {% else %}
+    <div class="text-muted mb-2">{{ 'The member has appealed. Review the proof, record the figures it shows, then decide. Declining again closes the request.' if decision == 'appealed' else 'Not sent yet. Nothing can be quoted or approved until the member qualifies.' }}</div>
+  {% endif %}
+  {% if order.appeal_at %}
+    <div class="border rounded p-2 mb-2"><strong>Appeal</strong> · {{ order.appeal_at|fmtdt }}<div>{{ order.appeal_note }}</div>
+      {% for f in appeal_files %}<a class="d-block" href="{{ url_for('asset_schemes.appeal_proof', order_id=order.id, file_id=f.id) }}"><i class="fas fa-paperclip"></i> {{ f.filename }}</a>{% endfor %}</div>
+  {% endif %}
+  {% if order.status in ['sourcing_quote', 'awaiting_member_quote', 'submitted'] %}
+    {% if order.income_checked_at %}
+    <form method="post" action="{{ url_for('asset_schemes.affordability_decision', order_id=order.id) }}" onsubmit="return confirm('Send this decision to the member?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select class="form-select form-select-sm mb-2" name="decision" required aria-label="Decision">
+        <option value="">Does the member qualify?</option><option value="passed">Yes, qualifies</option><option value="declined">No, does not qualify</option></select>
+      {% if order.status == 'sourcing_quote' %}<label class="form-label" for="assessed_price">Price to check <span class="text-muted">(change it if you know the real price; the member budgeted ₦{{ '{:,.0f}'.format(order.expected_spend or 0) }})</span></label>
+      <input class="form-control form-control-sm mb-2" type="number" min="1" step=".01" id="assessed_price" name="assessed_price" value="{{ '%.2f' % (order.expected_spend or 0) }}">{% endif %}
+      <textarea class="form-control form-control-sm mb-2" name="decision_note" placeholder="Reason, shown to the member (required if they do not qualify)"></textarea>
+      <button class="btn btn-sm btn-primary w-100">Send decision to member</button>
+    </form>
+    {% else %}<div class="text-muted">Record the figures you checked above, then you can send the decision.</div>{% endif %}
   {% endif %}
 </div></div>

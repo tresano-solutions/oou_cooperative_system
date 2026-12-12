@@ -1,11 +1,14 @@
+import base64
 import hmac
 import assisted
+import io
 import json
 import os
 from datetime import datetime, timedelta
 
 from flask import Blueprint, flash, jsonify, redirect, render_template, request, send_file, url_for
 from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
 
 from asset_schemes import (CANCELLABLE_AFTER_PURCHASE, CANCELLABLE_BEFORE_PURCHASE, OFFICER_CONFIRM_WAIT_DAYS,
                            delivery_cleared, delivery_dispatch_allowed, effective_annual_rate, finance_terms,
@@ -281,11 +284,19 @@ def order_detail(order_id):
         borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
         figures = asset_eligibility.affordability(db, borrower, order['monthly_repayment'],
                                                   asset_eligibility.income_from_order(order), order['id'])
+        # What the largest affordable repayment buys on this scheme's terms.
+        per_naira = finance_terms(1000000, order['annual_interest_rate'], order['tenure_months'])[1] / 1000000
+        figures['max_price'] = figures['max_repayment'] * int(order['tenure_months']) / per_naira
     cash_allowed = db.execute('SELECT cash_option_enabled FROM asset_campaigns WHERE id=?',
                               (order['campaign_id'],)).fetchone()
     officer_confirm_from, officer_confirm_block = ((None, '') if order['status'] != 'ready_for_receipt'
                                                    else _officer_confirm_rules(db, order))
+    appeal_files = db.execute('SELECT id,filename,uploaded_at FROM asset_appeal_files WHERE order_id=? ORDER BY id',
+                              (order_id,)).fetchall()
     return render_template('asset_schemes/order.html', order=order, items=items, events=events,
+                           appeal_files=appeal_files,
+                           decision_covers=asset_eligibility.decision_covers(order),
+                           is_owner=bool(member and order['member_id'] == member['id']),
                            staff=template_staff and not own_order, own_order=own_order,
                            can_cancel_staff=(not own_order and current_user.role in {'admin', 'treasurer'}
                                              and order['status'] in CANCELLABLE_BEFORE_PURCHASE),
@@ -347,12 +358,151 @@ def income_check(order_id):
 
 
 CLOSED_STATUSES = ('received', 'rejected', 'cancelled')
+# The take-home decision is made before anything is bought or paid.
+DECIDABLE_STATUSES = ('sourcing_quote', 'awaiting_member_quote', 'submitted')
+PROOF_TYPES = {'pdf': 'application/pdf', 'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png'}
+MAX_PROOF_FILES = 3
+MAX_PROOF_BYTES = 5 * 1024 * 1024
+
+
+@asset_schemes.route('/asset-schemes/orders/<int:order_id>/affordability-decision', methods=['POST'])
+@login_required
+@role_required('admin', 'treasurer', 'secretary')
+def affordability_decision(order_id):
+    """The officer's decision on the take-home check, sent to the member. A first decline can be
+    appealed; a decline after an appeal closes the request."""
+    db = get_db(); order = _order(db, order_id, lock=True)
+    try:
+        if not order:
+            raise ValueError('Asset request not found.')
+        if _acting_on_own_order(db, order):
+            raise ValueError('You cannot decide on your own request.')
+        if order['status'] not in DECIDABLE_STATUSES:
+            raise ValueError('The take-home decision can only be made before the items are bought or paid for.')
+        decision = request.form.get('decision')
+        if decision not in ('passed', 'declined'):
+            raise ValueError('Choose whether the member qualifies.')
+        if not order['income_checked_at']:
+            raise ValueError("Record last month's figures that you checked before deciding.")
+        borrower = db.execute('SELECT * FROM members WHERE id=?', (order['member_id'],)).fetchone()
+        # Until there is a quote the order only carries the member's budget, so the officer may
+        # assess the price they have confirmed instead.
+        price, monthly = None, order['monthly_repayment']
+        entered = request.form.get('assessed_price', '').strip()
+        if entered and order['status'] == 'sourcing_quote':
+            price = round(finite_float(entered), 2)
+            if price <= 0:
+                raise ValueError('Enter the price of the items, or leave it blank to use the budget.')
+            monthly = finance_terms(price, order['annual_interest_rate'], order['tenure_months'])[2]
+        figures = asset_eligibility.affordability(db, borrower, monthly,
+                                                  asset_eligibility.income_from_order(order), order_id)
+        note = request.form.get('decision_note', '').strip()
+        passed = decision == 'passed'
+        if len(note) < 10 and (not passed or not figures['passes']):
+            raise ValueError('Give the member your reason (at least 10 characters).')
+        message = asset_eligibility.decision_message(figures, passed, note, price)
+        final = not passed and bool(order['appeal_at'])
+        db.execute('''UPDATE asset_orders SET affordability_decision=?,affordability_message=?,
+            affordability_monthly=?,affordability_decided_by=?,affordability_decided_at=? WHERE id=?''',
+                   (decision, message, figures['new_monthly'], current_user.id, datetime.now(), order_id))
+        _event(db, order_id, order['approval_stage'], 'qualified' if passed else 'affordability_declined', message)
+        if final:
+            db.execute("UPDATE asset_orders SET status='rejected',approval_stage='rejected' WHERE id=?", (order_id,))
+            update_asset_documents(db, order_id, invoice_status='rejected', delivery_status='cancelled')
+            title, extra = 'Appeal not successful', ' Your proof was reviewed and the request is now closed.'
+        elif passed:
+            title, extra = 'You qualify for your asset request', ''
+        else:
+            title, extra = ('Take-home check not passed',
+                            ' If you believe you qualify, open the request and appeal with proof such as a '
+                            'payslip or bank statement.')
+        notify_asset_member(db, _order(db, order_id), title, message + extra,
+                            'success' if passed else 'warning', _portal_url())
+        db.commit()
+        audit(db, 'ASSET_AFFORDABILITY_DECIDED', 'asset_schemes', f'{order["order_number"]}: {decision}')
+        flash('Decision sent to the member.', 'success')
+    except ValueError as exc:
+        db.rollback(); flash(str(exc), 'danger')
+    return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
+
+
+def _read_proof(files):
+    """The uploaded proof as (filename, mime type, base64), or ValueError."""
+    files = [f for f in files if f and f.filename]
+    if not files:
+        raise ValueError('Attach your proof, such as a payslip or bank statement.')
+    if len(files) > MAX_PROOF_FILES:
+        raise ValueError(f'Attach no more than {MAX_PROOF_FILES} files.')
+    proof = []
+    for upload in files:
+        name = secure_filename(upload.filename) or 'proof'
+        extension = upload.filename.rsplit('.', 1)[-1].lower()
+        if extension not in PROOF_TYPES:
+            raise ValueError('Proof must be a PDF, JPG or PNG file.')
+        if extension == 'pdf':
+            data = upload.read(MAX_PROOF_BYTES + 1)
+            if not data.startswith(b'%PDF-'):
+                raise ValueError(f'{name} is not a valid PDF.')
+        else:
+            ok, why = validate_image(upload)
+            if not ok:
+                raise ValueError(f'{name}: {why}')
+            data = upload.read(MAX_PROOF_BYTES + 1)
+        if len(data) > MAX_PROOF_BYTES:
+            raise ValueError(f'{name} is larger than 5 MB.')
+        proof.append((name, PROOF_TYPES[extension], base64.b64encode(data).decode('ascii')))
+    return proof
+
+
+@asset_schemes.route('/asset-schemes/orders/<int:order_id>/appeal', methods=['POST'])
+@login_required
+def appeal_affordability(order_id):
+    db = get_db(); order = _order(db, order_id, lock=True); member = member_for_user(db)
+    try:
+        if not order or not member or order['member_id'] != member['id']:
+            raise ValueError('You cannot appeal on this request.')
+        if order['affordability_decision'] != 'declined' or order['status'] not in DECIDABLE_STATUSES:
+            raise ValueError('There is no decision to appeal.')
+        note = request.form.get('appeal_note', '').strip()
+        if len(note) < 10:
+            raise ValueError('Say why you qualify (at least 10 characters).')
+        for name, mime, content in _read_proof(request.files.getlist('proof')):
+            db.execute('INSERT INTO asset_appeal_files (order_id,filename,mime_type,content_base64) VALUES (?,?,?,?)',
+                       (order_id, name, mime, content))
+        db.execute("UPDATE asset_orders SET affordability_decision='appealed',appeal_note=?,appeal_at=? WHERE id=?",
+                   (note, datetime.now(), order_id))
+        _event(db, order_id, 'member', 'appealed', note + assisted.note())
+        notify_asset_roles(db, order, ('admin', 'treasurer', 'secretary'), 'Member appealed the take-home check',
+                           f'{order["order_number"]}: review the proof and send a new decision.',
+                           'warning', _portal_url())
+        db.commit(); audit(db, 'ASSET_AFFORDABILITY_APPEALED', 'asset_schemes', order['order_number'])
+        flash('Your appeal and proof have been sent. You will be told the decision.', 'success')
+    except ValueError as exc:
+        db.rollback(); flash(str(exc), 'danger')
+    return redirect(url_for('asset_schemes.order_detail', order_id=order_id))
+
+
+@asset_schemes.route('/asset-schemes/orders/<int:order_id>/proof/<int:file_id>')
+@login_required
+def appeal_proof(order_id, file_id):
+    db = get_db(); order = _order(db, order_id); member = member_for_user(db)
+    owner = bool(order and member and order['member_id'] == member['id'])
+    row = db.execute('SELECT * FROM asset_appeal_files WHERE id=? AND order_id=?', (file_id, order_id)).fetchone()
+    if not row or not (owner or current_user.role in {'admin', 'treasurer', 'secretary'}):
+        flash('File not found.', 'danger')
+        return redirect(url_for('asset_schemes.catalogue'))
+    response = send_file(io.BytesIO(base64.b64decode(row['content_base64'])), mimetype=row['mime_type'],
+                         as_attachment=True, download_name=row['filename'])
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 # key, label, statuses (None = every status)
 REQUEST_GROUPS = (
     ('active', 'All active', None),
     ('quote', 'Needs a quote', ('sourcing_quote',)),
     ('member', 'Waiting for member', ('awaiting_member_quote',)),
     ('approval', 'In approval', ('submitted',)),
+    ('appeal', 'Appeals', ()),
     ('buying', 'To buy or pay', ('approved_for_procurement',)),
     ('delivery', 'Delivery', ('procured', 'ready_for_receipt')),
     ('completed', 'Completed', ('received',)),
@@ -362,7 +512,10 @@ REQUEST_GROUPS = (
 )
 
 
-def _in_group(status, key, statuses):
+def _in_group(order, key, statuses):
+    status = order['status']
+    if key == 'appeal':
+        return order.get('affordability_decision') == 'appealed' and status not in CLOSED_STATUSES
     if key == 'active':
         return status not in CLOSED_STATUSES      # anything unfinished, including a status added later
     return key == 'all' or status in statuses
@@ -371,6 +524,14 @@ def _in_group(status, key, statuses):
 def _request_label(order):
     """What the request is waiting for, in words, with a badge colour."""
     status, cash = order['status'], order.get('fulfilment_route') == 'cash'
+    decision = order.get('affordability_decision') or ''
+    if status in DECIDABLE_STATUSES:
+        if decision == 'appealed':
+            return 'Appeal to review', 'danger'
+        if decision == 'declined':
+            return 'Declined, can appeal', 'secondary'
+        if status == 'sourcing_quote' and decision != 'passed':
+            return 'Needs take-home check', 'warning text-dark'
     if status == 'submitted':
         who = {'secretary': 'Secretary', 'treasurer': 'Treasurer', 'president': 'President'}.get(order['approval_stage'])
         return (f'With {who}' if who else 'In approval'), 'primary'
@@ -401,10 +562,10 @@ def _request_queue(rows, view, q, campaign):
             continue
         order['label'], order['badge'] = _request_label(order)
         matched.append(order)
-    counts = {key: sum(_in_group(o['status'], key, statuses) for o in matched)
+    counts = {key: sum(_in_group(o, key, statuses) for o in matched)
               for key, _, statuses in REQUEST_GROUPS}
     statuses = next(g[2] for g in REQUEST_GROUPS if g[0] == view)
-    return {'orders': [o for o in matched if _in_group(o['status'], view, statuses)], 'counts': counts,
+    return {'orders': [o for o in matched if _in_group(o, view, statuses)], 'counts': counts,
             'groups': REQUEST_GROUPS, 'view': view, 'q': q, 'campaign_id': campaign_id}
 
 
@@ -735,6 +896,9 @@ def staff_action(order_id):
                 raise ValueError('Only the President/Admin or Treasurer may record supplier costs and issue a quote.')
             if order['status'] != 'sourcing_quote':
                 raise ValueError('This request is not awaiting a quote.')
+            if order['affordability_decision'] != 'passed':
+                raise ValueError('Send the member the take-home decision first. The quote can go out once they '
+                                 'qualify.')
             route = request.form.get('fulfilment_route') or order['fulfilment_route'] or 'purchase'
             if route not in {'purchase', 'cash'}:
                 raise ValueError('Choose whether the cooperative buys the item or pays the member.')
@@ -828,6 +992,9 @@ def staff_action(order_id):
                 update_asset_documents(db, order_id, invoice_status='rejected', delivery_status='cancelled')
                 _event(db, order_id, stage, 'rejected', comment)
             else:
+                if not asset_eligibility.decision_covers(order):
+                    raise ValueError('The take-home decision does not cover this repayment. Send the member a '
+                                     'decision for it before approving.')
                 nxt = NEXT[stage]
                 status = 'approved_for_procurement' if nxt == 'approved' else 'submitted'
                 moved = db.execute('UPDATE asset_orders SET approval_stage=?,status=?,approved_at=CASE WHEN ?=\'approved\' THEN ? ELSE approved_at END '

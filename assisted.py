@@ -29,6 +29,7 @@ ENDPOINTS = frozenset({
     'portal.my_loans', 'portal.loan_detail',
     'portal.change_savings_request',
     'asset_schemes.catalogue', 'asset_schemes.apply', 'asset_schemes.order_detail',
+    'asset_schemes.appeal_affordability',
 })
 
 _KEYS = ('assist_member_id', 'assist_method', 'assist_at')

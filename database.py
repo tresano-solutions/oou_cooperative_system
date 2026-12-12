@@ -938,6 +938,24 @@ def init_db():
                          ('purchase_receipt_at', 'TIMESTAMP')):
         _add_col(db, 'asset_orders', column, kind)
     _add_col(db, 'asset_campaigns', 'cash_option_enabled', 'INTEGER DEFAULT 0')
+    # The officer's take-home decision, sent to the member, and the member's appeal against a decline.
+    for column, kind in (('affordability_decision', "TEXT DEFAULT ''"), ('affordability_message', 'TEXT'),
+                         ('affordability_monthly', 'REAL'), ('affordability_decided_by', 'INTEGER'),
+                         ('affordability_decided_at', 'TIMESTAMP'), ('appeal_note', 'TEXT'),
+                         ('appeal_at', 'TIMESTAMP')):
+        _add_col(db, 'asset_orders', column, kind)
+    # Proof sent with an appeal. Kept in the database, not in static/uploads: payslips are private
+    # and that folder does not survive a rebuild.
+    db.execute(_adapt('''
+        CREATE TABLE IF NOT EXISTS asset_appeal_files (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            filename TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            content_base64 TEXT NOT NULL,
+            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    '''))
     db.execute(_adapt('''
         CREATE TABLE IF NOT EXISTS asset_order_items (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
