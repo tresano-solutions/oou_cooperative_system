@@ -41,6 +41,12 @@
         {% if not sched.distributable %}
             <div class="alert alert-warning">No net surplus for {{ from_date }} to {{ to_date }} — nothing to distribute (net surplus {{ cur_symbol() }}{{ "{:,.2f}".format(sched.net_surplus) }}).</div>
         {% else %}
+        {% if sched.already_declared %}
+            <div class="alert alert-danger">A dividend was already declared for
+                {{ sched.already_declared.period_from }} to {{ sched.already_declared.period_to }}
+                (<a href="{{ url_for('accounting.dividend_detail', decl_id=sched.already_declared.id) }}">declaration #{{ sched.already_declared.id }}</a>),
+                which overlaps this period. Choose a period that does not overlap it; declaring again would pay members twice.</div>
+        {% endif %}
         <div class="row">
             <div class="col-lg-5">
                 <div class="card mb-4">
@@ -67,7 +73,7 @@
                     <input type="hidden" name="honorarium_pct" value="{{ '%g'|format(honorarium_pct) }}">
                     <input type="hidden" name="other_pct" value="{{ '%g'|format(other_pct) }}">
                     <input type="hidden" name="patronage_split" value="{{ '%g'|format(patronage_split) }}">
-                    {% if can('accounting.admin') %}
+                    {% if can('accounting.admin') and not sched.already_declared %}
                     <button type="submit" class="btn btn-success">
                         <i class="fas fa-check-circle"></i> Declare &amp; credit members ({{ cur_symbol() }}{{ "{:,.2f}".format(sched.allocated) }})
                     </button>

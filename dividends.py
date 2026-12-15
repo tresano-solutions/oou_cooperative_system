@@ -19,6 +19,19 @@ from ledger import (post_journal_required, ACCUM_SURPLUS, STATUTORY_RESERVE,
                     MEMBER_DEPOSITS)
 
 
+def overlapping_declaration(db, from_date, to_date):
+    """An earlier declaration whose period overlaps this one, or None.
+
+    A declaration pays out of the period's surplus and does not reduce it, so
+    declaring the same (or an overlapping) period again would pay members twice.
+    """
+    return db.execute(
+        "SELECT id, period_from, period_to, declared_at FROM dividend_declarations "
+        "WHERE COALESCE(status, 'declared') <> 'cancelled' "
+        "AND period_from <= ? AND period_to >= ? ORDER BY id LIMIT 1",
+        (str(to_date)[:10], str(from_date)[:10])).fetchone()
+
+
 def compute_dividend_schedule(db, from_date, to_date, dividend_pct=None,
                               reserve_pct=None, honorarium_pct=None, other_pct=None,
                               patronage_split=0):
@@ -32,6 +45,8 @@ def compute_dividend_schedule(db, from_date, to_date, dividend_pct=None,
     other_pct = agreed['other_pct'] if other_pct is None else other_pct
     check_surplus_shares({'dividend_pct': dividend_pct, 'reserve_pct': reserve_pct,
                           'honorarium_pct': honorarium_pct, 'other_pct': other_pct})
+    if str(from_date)[:10] > str(to_date)[:10]:
+        raise ValueError('The period must start before it ends.')
     if not 0 <= patronage_split <= 100:
         raise ValueError('The patronage split must be between 0 and 100%.')
     inc = income_statement(db, from_date, to_date)
@@ -91,6 +106,7 @@ def compute_dividend_schedule(db, from_date, to_date, dividend_pct=None,
         'allocations': allocations,
         'allocated': round(sum(a['total'] for a in allocations), 2),
         'distributable': surplus > 0,
+        'already_declared': overlapping_declaration(db, from_date, to_date),
         'rates': {'dividend_pct': dividend_pct, 'reserve_pct': reserve_pct,
                   'honorarium_pct': honorarium_pct, 'other_pct': other_pct},
     }
@@ -108,6 +124,12 @@ def declare_dividends(db, from_date, to_date, dividend_pct=None, reserve_pct=Non
                                       patronage_split)
     if not sched['distributable']:
         raise ValueError('There is no net surplus to distribute for this period.')
+    earlier = sched['already_declared']
+    if earlier:
+        raise ValueError(
+            f"A dividend was already declared for {earlier['period_from']} to {earlier['period_to']} "
+            f"(declaration #{earlier['id']}), which overlaps this period. Declaring again would pay "
+            f"members twice.")
 
     db.execute('''
         INSERT INTO dividend_declarations
