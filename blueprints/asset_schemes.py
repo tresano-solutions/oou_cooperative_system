@@ -14,7 +14,7 @@ from asset_schemes import (CANCELLABLE_AFTER_PURCHASE, CANCELLABLE_BEFORE_PURCHA
                            clean_text, delivery_cleared, delivery_dispatch_allowed, finance_terms,
                            member_can_cancel, quote_expired, quote_expiry, schedule_snapshot)
 from asset_notifications import notify_asset_member, notify_asset_roles
-from asset_requests import (AssetRequestError, check_item, check_terms, clean_preferences, create_request,
+from asset_requests import (AssetRequestError, check_item, clean_unlisted, unlisted_product, check_terms, clean_preferences, create_request,
                             read_income)
 from asset_documents import (document_rows, ensure_asset_documents, render_asset_pdf,
                              update_asset_documents)
@@ -24,6 +24,7 @@ from email_service import run_in_background
 from ledger import (FEE_INCOME, OPERATING_EXPENSES,
                     get_postable_cash_accounts, post_journal_required)
 import asset_accounting
+import asset_categories
 import asset_eligibility
 import loan_workflow as lw
 from utils import (audit, claim_submission, finite_float, member_for_user,
@@ -204,6 +205,7 @@ def catalogue():
     orders = db.execute('SELECT * FROM asset_orders WHERE member_id=? ORDER BY id DESC', (member['id'],)).fetchall()
     return render_template('asset_schemes/catalogue.html', member=member, campaigns=campaigns,
                            products=products, orders=orders,
+                           categories=asset_categories.all_categories(db, active_only=True),
                            category_images=CATEGORY_REFERENCE_IMAGES)
 
 
@@ -241,6 +243,11 @@ def apply(campaign_id):
             preferences = clean_preferences(
                 lambda key, pid=product['id']: request.form.get(f'{fields[key]}_{pid}'))
             selected.append((product, qty, expected, preferences))
+        unlisted = clean_unlisted(db, lambda key: request.form.get(f'unlisted_{key}'))
+        if unlisted:
+            check_item({'name': unlisted['name']}, unlisted['quantity'], unlisted['expected'])
+            selected.append((unlisted_product(db, campaign, unlisted), unlisted['quantity'], unlisted['expected'],
+                             unlisted['preferences']))
         if selected and not claim_submission(db, request.form.get('submission_token')):
             db.rollback()
             flash('That request was already submitted. Check "My requests" below.', 'info')
@@ -699,12 +706,14 @@ def manage():
         ORDER BY is_active DESC, category, brand, size_spec, name''').fetchall()
     campaign_products = db.execute('''SELECT campaign_id, category, name, brand, size_spec
         FROM asset_products WHERE status='active' ORDER BY campaign_id, category, brand, size_spec''').fetchall()
-    rows = db.execute('''SELECT o.*,m.first_name,m.last_name,c.name campaign_name FROM asset_orders o
+    rows = db.execute('''SELECT o.*,m.first_name,m.last_name,c.name campaign_name,
+        (SELECT COUNT(*) FROM asset_order_items i WHERE i.order_id=o.id AND i.unlisted=1) unlisted_items
+        FROM asset_orders o
         JOIN members m ON m.id=o.member_id JOIN asset_campaigns c ON c.id=o.campaign_id ORDER BY o.id DESC''').fetchall()
     queue = _request_queue(rows, request.args.get('view', ''), request.args.get('q', ''),
                            request.args.get('campaign', ''))
     return render_template('asset_schemes/manage.html', campaigns=campaigns, **queue,
-                           library=library, campaign_products=campaign_products,
+                           library=library, categories=asset_categories.all_categories(db), campaign_products=campaign_products,
                            category_images=CATEGORY_REFERENCE_IMAGES)
 
 
@@ -845,7 +854,7 @@ def update_library_item(item_id):
     try:
         price_min = finite_float(request.form.get('estimated_price_min'))
         price_max = finite_float(request.form.get('estimated_price_max'))
-        category = request.form.get('category','').strip()
+        category = asset_categories.canonical(db, request.form.get('category', ''))
         name = request.form.get('name','').strip()
         brand = request.form.get('brand','').strip()
         size_spec = request.form.get('size_spec','').strip()
@@ -874,10 +883,10 @@ def update_library_item(item_id):
              1 if request.form.get('is_active') == '1' else 0, datetime.now(), item_id))
         db.execute('''UPDATE asset_products SET category=?,name=?,brand=?,size_spec=?,description=?,
             image_url=?,estimated_price_min=?,estimated_price_max=?
-            WHERE category=? AND name=? AND brand=? AND size_spec=?''',
+            WHERE category=? AND name=? AND brand=? AND size_spec=? AND status<>?''',
             (category, name, brand, size_spec, request.form.get('description','').strip(),
              image_value, price_min, price_max, item['category'], item['name'],
-             item['brand'], item['size_spec']))
+             item['brand'], item['size_spec'], 'member_request'))
         db.commit()
         flash('Appliance library item updated.', 'success')
     except Exception as exc:
@@ -891,7 +900,7 @@ def update_library_item(item_id):
 def create_library_item():
     db = get_db()
     try:
-        category = request.form.get('category', '').strip()
+        category = asset_categories.canonical(db, request.form.get('category', ''))
         name = request.form.get('name', '').strip()
         brand = request.form.get('brand', '').strip()
         size_spec = request.form.get('size_spec', '').strip()

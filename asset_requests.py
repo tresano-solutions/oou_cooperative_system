@@ -3,6 +3,7 @@ cannot drift apart (they had: one required a signature and a minimum spend, the 
 import uuid
 from datetime import datetime
 
+import asset_categories
 import asset_eligibility
 from utils import finite_float
 from asset_notifications import notify_asset_member, notify_asset_roles
@@ -71,6 +72,48 @@ def check_item(product, quantity, expected):
             f'for {product["name"]}.', 'invalid_items')
 
 
+UNLISTED_STATUS = 'member_request'   # a product row that exists only for one member's request, never listed
+
+
+def clean_unlisted(db, get):
+    """An item the member wants that is not in the campaign list, from `get(field)` (a form or a JSON
+    item). Returns None when the member left it blank, else the cleaned details and the quantity and
+    expected spend. Raises AssetRequestError when it is started but not usable."""
+    name = asset_categories.tidy(get('name'))
+    category = asset_categories.tidy(get('category'))
+    other = asset_categories.tidy(get('category_other'))
+    if category.lower() == asset_categories.OTHER.lower() and other:
+        category = other
+    raw_qty, raw_spend = str(get('quantity') or '').strip(), str(get('expected_spend') or '').strip()
+    if not (name or raw_qty not in ('', '0') or raw_spend):
+        return None
+    if len(name) < 3 or len(name) > 120 or len(category) > 60:
+        raise AssetRequestError('Say what the item is (3 to 120 characters) and pick its category.', 'invalid_unlisted')
+    try:
+        quantity, expected = int(raw_qty or 0), finite_float(raw_spend or 0)
+    except ValueError:
+        raise AssetRequestError('Enter a whole quantity and the amount you expect to spend on the unlisted item.',
+                                'invalid_unlisted')
+    return {'name': name, 'category': asset_categories.canonical(db, category) if category else asset_categories.OTHER,
+            'quantity': quantity, 'expected': expected,
+            'preferences': clean_preferences(lambda key: get({'requested_brand': 'brand', 'requested_model': 'model',
+                                                              'requested_size_spec': 'size',
+                                                              'requested_notes': 'notes'}[key]))}
+
+
+def unlisted_product(db, campaign, spec):
+    """A product row for the member's own item. It is not 'active', so no catalogue shows it, but the
+    order item has something to point at and the request then flows exactly like a listed one."""
+    prefs = spec['preferences']
+    db.execute('''INSERT INTO asset_products
+        (campaign_id,name,brand,model,category,size_spec,description,purchase_cost,selling_price,
+         estimated_price_min,estimated_price_max,delivery_fee,stock_limit,status)
+        VALUES (?,?,?,?,?,?,?,0,0,0,0,0,0,?)''',
+               (campaign['id'], spec['name'], prefs['requested_brand'], prefs['requested_model'], spec['category'],
+                prefs['requested_size_spec'], prefs['requested_notes'], UNLISTED_STATUS))
+    return db.execute('SELECT * FROM asset_products WHERE id=?', (last_insert_id(db),)).fetchone()
+
+
 def create_request(db, *, campaign, member, selected, repayment_method, signature, user_id, username, portal_url,
                    income=None, preferred_route='purchase'):
     """Store the request, its items and its first event, and tell the member and the sourcing officers.
@@ -107,14 +150,16 @@ def create_request(db, *, campaign, member, selected, repayment_method, signatur
         db.execute('''INSERT INTO asset_order_items
             (order_id,product_id,product_name,brand,model,size_spec,quantity,unit_purchase_cost,
              unit_selling_price,unit_delivery_fee,expected_unit_spend,requested_brand,requested_model,
-             requested_size_spec,requested_notes) VALUES (?,?,?,?,?,?,?,?,0,0,?,?,?,?,?)''',
+             requested_size_spec,requested_notes,category,unlisted) VALUES (?,?,?,?,?,?,?,?,0,0,?,?,?,?,?,?,?)''',
                    (order_id, product['id'], product['name'], product['brand'], product['model'],
                     product['size_spec'], quantity, product['purchase_cost'], expected,
                     preferences['requested_brand'], preferences['requested_model'],
-                    preferences['requested_size_spec'], preferences['requested_notes']))
+                    preferences['requested_size_spec'], preferences['requested_notes'], product['category'],
+                    1 if product['status'] == UNLISTED_STATUS else 0))
         details = ', '.join(v for v in (preferences['requested_brand'], preferences['requested_model'],
                                         preferences['requested_size_spec']) if v)
-        summary.append(f'{product["name"]}: {details or "open specification"}')
+        summary.append(f'{product["name"]}{" (not in the catalogue)" if product["status"] == UNLISTED_STATUS else ""}: '
+                       f'{details or "open specification"}')
     db.execute('''INSERT INTO asset_order_events (order_id,stage,action,actor_id,actor_name,comment)
         VALUES (?,'quote','sourcing_requested',?,?,?)''',
                (order_id, user_id, username,

@@ -193,6 +193,8 @@ export type AssetOrder = {
     requested_model: string;
     requested_size_spec: string;
     requested_notes: string;
+    category?: string;
+    unlisted?: boolean;
   }>;
   created_at: string;
 };
@@ -202,6 +204,7 @@ export type AssetsPayload = {
   campaigns: AssetCampaign[];
   products: AssetProduct[];
   orders: AssetOrder[];
+  categories?: string[];
   flyer_url: string;
 };
 

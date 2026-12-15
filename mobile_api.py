@@ -48,7 +48,9 @@ from utils import (
     clear_account_failures,
     pause_message,
 )
-from asset_requests import AssetRequestError, check_item, check_terms, clean_preferences, create_request
+import asset_categories
+from asset_requests import (AssetRequestError, check_item, check_terms, clean_preferences, clean_unlisted,
+                            create_request, unlisted_product)
 from asset_schemes import (CANCELLABLE_BEFORE_PURCHASE, clean_text, finance_terms, member_can_cancel, quote_expired,
                            quote_expiry, schedule_snapshot)
 from asset_documents import update_asset_documents
@@ -856,6 +858,7 @@ def _mobile_asset_order(db, order):
         'requested_model': item['requested_model'] or '',
         'requested_size_spec': item['requested_size_spec'] or '',
         'requested_notes': item['requested_notes'] or '',
+        'category': item['category'] or '', 'unlisted': bool(item['unlisted']),
     } for item in item_rows]
     return {
         'id': order['id'], 'order_number': order['order_number'],
@@ -876,7 +879,7 @@ def _mobile_asset_order(db, order):
         'delivery_number': order['delivery_number'] if 'delivery_number' in order.keys() else None,
         'delivery_status': order['delivery_status'] if 'delivery_status' in order.keys() else None,
         'items': items,
-        'created_at': str(order['created_at'] or ''),
+        'created_at': str(order['submitted_at'] or ''),
     }
 
 
@@ -914,6 +917,7 @@ def mobile_assets():
         (g.member['id'],)).fetchall()
     orders = [_mobile_asset_order(db, row) for row in order_rows]
     return jsonify({'success': True, 'campaigns': campaigns, 'products': products, 'orders': orders,
+                    'categories': asset_categories.all_categories(db, active_only=True),
                     'flyer_url': url_for('static', filename='images/asset-scheme-campaign-v1.png', _external=True)})
 
 
@@ -948,6 +952,12 @@ def mobile_assets_apply():
                 raise AssetRequestError('Enter valid quantities and preferred spend.', 'invalid_items')
             check_item(product, qty, expected)
             selected.append((product, qty, expected, clean_preferences(item.get)))
+        raw_unlisted = data.get('unlisted_item')
+        unlisted = clean_unlisted(db, raw_unlisted.get) if isinstance(raw_unlisted, dict) else None
+        if unlisted:
+            check_item({'name': unlisted['name']}, unlisted['quantity'], unlisted['expected'])
+            selected.append((unlisted_product(db, campaign, unlisted), unlisted['quantity'], unlisted['expected'],
+                             unlisted['preferences']))
         order_id, order_number = create_request(
             db, campaign=campaign, member=g.member, selected=selected, repayment_method=repayment_method,
             signature=str(data.get('signature_name') or ''), user_id=g.user_id, username=g.username,

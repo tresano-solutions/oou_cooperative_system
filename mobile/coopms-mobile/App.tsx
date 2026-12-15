@@ -1224,6 +1224,8 @@ function AssetsScreen({ token, memberName }: { token: string; memberName: string
     quantity: string; preferred_spend: string; requested_brand: string;
     requested_model: string; requested_size_spec: string; requested_notes: string;
   }>>({});
+  const blankUnlisted = { name: '', category: '', brand: '', model: '', size: '', notes: '', quantity: '1', expected_spend: '' };
+  const [unlisted, setUnlisted] = useState(blankUnlisted);
   const [signature, setSignature] = useState(memberName);
   const [terms, setTerms] = useState(false);
   const [quoteNotes, setQuoteNotes] = useState<Record<number, string>>({});
@@ -1250,8 +1252,10 @@ function AssetsScreen({ token, memberName }: { token: string; memberName: string
       requested_brand: item.requested_brand.trim(), requested_model: item.requested_model.trim(),
       requested_size_spec: item.requested_size_spec.trim(), requested_notes: item.requested_notes.trim()
     }));
-    if (!items.length || items.some((item) => !item.quantity || item.preferred_spend < 1000)) {
-      Alert.alert('Complete your selection', 'Select at least one appliance and enter your preferred spend for each item.'); return;
+    const wantsUnlisted = unlisted.name.trim().length > 0;
+    if ((!items.length && !wantsUnlisted) || items.some((item) => !item.quantity || item.preferred_spend < 1000)
+      || (wantsUnlisted && (!Number(unlisted.quantity) || Number(unlisted.expected_spend) < 1000))) {
+      Alert.alert('Complete your selection', 'Select at least one appliance, or describe the item you need, and enter your preferred spend for each item.'); return;
     }
     if (!terms || !signature.trim()) { Alert.alert('Confirm request', 'Accept the terms and type your full name.'); return; }
     setBusy(true);
@@ -1259,10 +1263,11 @@ function AssetsScreen({ token, memberName }: { token: string; memberName: string
       const campaign = data.campaigns[0];
       const result = await applyForAssets(token, {
         campaign_id: campaign.id, items, repayment_method: campaign.repayment_methods[0],
-        signature_name: signature.trim(), terms_accepted: true
+        signature_name: signature.trim(), terms_accepted: true,
+        unlisted_item: wantsUnlisted ? { ...unlisted, name: unlisted.name.trim(), quantity: Number(unlisted.quantity), expected_spend: Number(unlisted.expected_spend) } : undefined
       });
       Alert.alert('Request submitted', `${result.order_number}\n${result.message}`);
-      setSelected({}); setTerms(false); await load();
+      setSelected({}); setUnlisted(blankUnlisted); setTerms(false); await load();
     } catch (error) { Alert.alert('Unable to submit', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setBusy(false); }
   }
@@ -1324,6 +1329,17 @@ function AssetsScreen({ token, memberName }: { token: string; memberName: string
             {choice ? <View style={styles.assetPreferenceFields}><View style={styles.assetBudgetRow}><TextInput keyboardType="number-pad" value={choice.quantity} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], quantity: value } }))} style={[styles.inputLight, styles.assetQty]} placeholder="Qty" /><TextInput keyboardType="number-pad" value={choice.preferred_spend} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], preferred_spend: value } }))} style={[styles.inputLight, styles.assetBudget]} placeholder={`Preferred spend (${currencyCode})`} /></View><Text style={styles.rowTitle}>Describe what you need</Text><Text style={styles.quickHelper}>Optional details help the sourcing team quote the right appliance.</Text><TextInput value={choice.requested_brand} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_brand: value } }))} style={styles.inputLight} placeholder="Preferred brand, e.g. Samsung" maxLength={100} /><TextInput value={choice.requested_model} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_model: value } }))} style={styles.inputLight} placeholder="Model name or number" maxLength={100} /><TextInput value={choice.requested_size_spec} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_size_spec: value } }))} style={styles.inputLight} placeholder="Size / capacity, e.g. 55 inch" maxLength={160} /><TextInput value={choice.requested_notes} onChangeText={(value) => setSelected((current) => ({ ...current, [product.id]: { ...current[product.id], requested_notes: value } }))} style={[styles.inputLight, { minHeight: 84, textAlignVertical: 'top' }]} placeholder="Colour, features, installation needs or alternatives" maxLength={500} multiline /></View> : null}
           </View>;
         })}
+        <View style={styles.assetProduct}><View style={styles.assetPreferenceFields}>
+          <Text style={styles.rowTitle}>Item not listed? Request it</Text>
+          <Text style={styles.quickHelper}>Tell us what you need. It is sourced and quoted like any listed item and joins the same loan. Leave the name empty if you do not need this.</Text>
+          <TextInput value={unlisted.name} onChangeText={(value) => setUnlisted((current) => ({ ...current, name: value }))} style={styles.inputLight} placeholder="What do you need? e.g. Sewing machine" maxLength={120} />
+          <TextInput value={unlisted.category} onChangeText={(value) => setUnlisted((current) => ({ ...current, category: value }))} style={styles.inputLight} placeholder={`Category${data.categories?.length ? ', e.g. ' + data.categories.slice(0, 3).join(', ') : ''}`} maxLength={60} />
+          <View style={styles.assetBudgetRow}><TextInput keyboardType="number-pad" value={unlisted.quantity} onChangeText={(value) => setUnlisted((current) => ({ ...current, quantity: value }))} style={[styles.inputLight, styles.assetQty]} placeholder="Qty" /><TextInput keyboardType="number-pad" value={unlisted.expected_spend} onChangeText={(value) => setUnlisted((current) => ({ ...current, expected_spend: value }))} style={[styles.inputLight, styles.assetBudget]} placeholder={`Preferred spend (${currencyCode})`} /></View>
+          <TextInput value={unlisted.brand} onChangeText={(value) => setUnlisted((current) => ({ ...current, brand: value }))} style={styles.inputLight} placeholder="Preferred brand (optional)" maxLength={100} />
+          <TextInput value={unlisted.model} onChangeText={(value) => setUnlisted((current) => ({ ...current, model: value }))} style={styles.inputLight} placeholder="Model (optional)" maxLength={100} />
+          <TextInput value={unlisted.size} onChangeText={(value) => setUnlisted((current) => ({ ...current, size: value }))} style={styles.inputLight} placeholder="Size / capacity (optional)" maxLength={160} />
+          <TextInput value={unlisted.notes} onChangeText={(value) => setUnlisted((current) => ({ ...current, notes: value }))} style={[styles.inputLight, { minHeight: 70, textAlignVertical: 'top' }]} placeholder="Other requirements (optional)" maxLength={500} multiline />
+        </View></View>
         <TextInput value={signature} onChangeText={setSignature} style={styles.inputLight} placeholder="Your full name" />
         <Pressable style={styles.assetTermsRow} onPress={() => setTerms((value) => !value)}><Ionicons name={terms ? 'checkbox' : 'square-outline'} size={24} color={terms ? BLUE : MUTED} /><Text style={styles.quickHelper}>I will review the final selling price, delivery fee and repayment schedule before approval.</Text></Pressable>
         <Pressable style={[styles.primaryButton, busy && styles.disabled]} onPress={submit} disabled={busy}><Text style={styles.primaryButtonText}>{busy ? 'Submitting...' : 'Request supplier quote'}</Text></Pressable>

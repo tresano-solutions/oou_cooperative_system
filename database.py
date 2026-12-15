@@ -979,6 +979,8 @@ def init_db():
     _add_col(db, 'asset_order_items', 'requested_model', 'TEXT')
     _add_col(db, 'asset_order_items', 'requested_size_spec', 'TEXT')
     _add_col(db, 'asset_order_items', 'requested_notes', 'TEXT')
+    _add_col(db, 'asset_order_items', 'category', 'TEXT')
+    _add_col(db, 'asset_order_items', 'unlisted', 'INTEGER DEFAULT 0')   # 1 = the member asked for it; not in the campaign list
     _add_col(db, 'asset_order_items', 'agreed_product_name', 'TEXT')
     _add_col(db, 'asset_order_items', 'agreed_brand', 'TEXT')
     _add_col(db, 'asset_order_items', 'agreed_model', 'TEXT')
@@ -2314,11 +2316,11 @@ def init_db():
             FOREIGN KEY (member_id) REFERENCES members (id)
         )
     '''))
-    _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_declaration ON dividend_allocations(declaration_id)')
-    _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_member ON dividend_allocations(member_id)')
     _add_col(db, 'dividend_declarations', 'cancel_reason', 'TEXT')
     _add_col(db, 'dividend_declarations', 'cancelled_at', 'TIMESTAMP')
     _add_col(db, 'dividend_declarations', 'cancelled_by', 'INTEGER')
+    _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_declaration ON dividend_allocations(declaration_id)')
+    _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_member ON dividend_allocations(member_id)')
 
     # Seed the default cooperative chart of accounts (idempotent)
     default_accounts = [
