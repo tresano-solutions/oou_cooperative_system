@@ -14,16 +14,26 @@ Reserve), so the books stay consistent.
 
 from datetime import datetime
 
+from coop_rules import check_surplus_shares, surplus_shares
 from ledger import (post_journal_required, ACCUM_SURPLUS, STATUTORY_RESERVE,
                     MEMBER_DEPOSITS)
 
 
-def compute_dividend_schedule(db, from_date, to_date, dividend_pct=50,
-                              reserve_pct=25, honorarium_pct=10, other_pct=15,
+def compute_dividend_schedule(db, from_date, to_date, dividend_pct=None,
+                              reserve_pct=None, honorarium_pct=None, other_pct=None,
                               patronage_split=0):
     """Compute the surplus appropriation and the per-member dividend schedule.
     Read-only — nothing is written."""
     from reports_engine import income_statement
+    agreed = surplus_shares(db)
+    dividend_pct = agreed['dividend_pct'] if dividend_pct is None else dividend_pct
+    reserve_pct = agreed['reserve_pct'] if reserve_pct is None else reserve_pct
+    honorarium_pct = agreed['honorarium_pct'] if honorarium_pct is None else honorarium_pct
+    other_pct = agreed['other_pct'] if other_pct is None else other_pct
+    check_surplus_shares({'dividend_pct': dividend_pct, 'reserve_pct': reserve_pct,
+                          'honorarium_pct': honorarium_pct, 'other_pct': other_pct})
+    if not 0 <= patronage_split <= 100:
+        raise ValueError('The patronage split must be between 0 and 100%.')
     inc = income_statement(db, from_date, to_date)
     surplus = inc['net_surplus']
     base = surplus if surplus > 0 else 0.0
@@ -86,8 +96,8 @@ def compute_dividend_schedule(db, from_date, to_date, dividend_pct=50,
     }
 
 
-def declare_dividends(db, from_date, to_date, dividend_pct=50, reserve_pct=25,
-                      honorarium_pct=10, other_pct=15, patronage_split=0,
+def declare_dividends(db, from_date, to_date, dividend_pct=None, reserve_pct=None,
+                      honorarium_pct=None, other_pct=None, patronage_split=0,
                       declared_by=None):
     """Record a dividend declaration: store it, credit each member's savings, and
     post the appropriation to the ledger. Does NOT commit. Returns declaration id.

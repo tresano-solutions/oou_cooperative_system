@@ -95,6 +95,44 @@ class CoopRuleTests(unittest.TestCase):
         self.assertIn('min="750"', self.page('/members'))
         self.assertIn('750', self.page('/members/add'))
 
+    def test_surplus_split_is_one_set_of_figures(self):
+        self.save(dividend_rate='40', surplus_reserve_pct='35', surplus_honorarium_pct='5', surplus_other_pct='12.5')
+        report = self.page('/reports/financial')
+        dividends = self.page('/accounting/dividends')
+        for name, value in (('dividend_pct', '40'), ('reserve_pct', '35'),
+                            ('honorarium_pct', '5'), ('other_pct', '12.5')):
+            self.assertIn(f'name="{name}" value="{value}"', dividends)
+        with app.app_context():
+            self.assertEqual(coop_rules.surplus_shares(),
+                             {'dividend_pct': 40, 'reserve_pct': 35, 'honorarium_pct': 5, 'other_pct': 12.5})
+        self.assertNotIn('Statutory reserve (30%)', report)
+
+    def test_a_split_over_one_hundred_per_cent_is_refused(self):
+        response = self.save(dividend_rate='80', surplus_reserve_pct='30')
+        self.assertIn('cannot exceed 100%', response.get_data(as_text=True))
+        self.assertEqual(self.rules().dividend_rate, 50)
+        page = self.page('/accounting/dividends?preview=1&dividend_pct=90')
+        self.assertIn('cannot exceed 100%', page)
+
+    def test_report_and_declaration_agree(self):
+        with app.app_context():
+            db = get_db()
+            db.execute("INSERT INTO revenue (revenue_number, category, source, amount, date) VALUES ('RULE-1','Other','Other',1000,?)",
+                       (datetime.now().strftime('%Y-%m-%d'),))
+            db.commit()
+        try:
+            self.save(surplus_reserve_pct='20')
+            report = self.page('/reports/financial')
+            preview = self.page('/accounting/dividends?preview=1')
+            self.assertIn('Statutory reserve (20%)', report)
+            for page in (report, preview):
+                self.assertIn('₦200.00', page)
+        finally:
+            with app.app_context():
+                db = get_db()
+                db.execute("DELETE FROM revenue WHERE revenue_number = 'RULE-1'")
+                db.commit()
+
     def test_every_page_that_quotes_a_rule_renders(self):
         self.save(share_unit_price='25', asset_min_budget='40')
         for url in ('/settings', '/members', '/savings/salary-upload', '/loans/apply'):

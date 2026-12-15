@@ -73,6 +73,9 @@ _DEFAULT_SETTINGS = {
     'member_deposit_rate': '9',
     'nonmember_deposit_rate': '7',
     'dividend_rate': '50',
+    'surplus_reserve_pct': '25',
+    'surplus_honorarium_pct': '10',
+    'surplus_other_pct': '15',
     'min_membership_months': '6',
     'min_savings_for_loan': '50000',
     'loan_multiplier': '2',
@@ -461,7 +464,7 @@ def update_settings():
 
     try:
         loan_limits.validate_settings(request.form)
-        coop_rules.validate_settings(request.form)
+        coop_rules.validate_settings(request.form, coop_rules.rules(db))
         updated = 0
         ignored = []
         settings_group = request.form.get('_settings_group', '')

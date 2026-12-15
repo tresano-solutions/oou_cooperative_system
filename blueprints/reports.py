@@ -9,6 +9,7 @@ from flask_login import login_required
 from database import get_db
 from delinquency import loan_delinquency
 from ledger import account_ledger, get_default_cash_account, trial_balance
+from coop_rules import surplus_shares
 from reports_engine import balance_sheet, cash_flow, income_statement, surplus_appropriation
 from utils import role_required
 
@@ -213,7 +214,8 @@ def financial_report():
     try:
         inc = income_statement(db, from_date, to_date)
         bs = balance_sheet(db, as_of=to_date)
-        appr = surplus_appropriation(inc['net_surplus'])
+        shares = surplus_shares(db)
+        appr = surplus_appropriation(inc['net_surplus'], **shares)
         cf = cash_flow(db, from_date, to_date)
 
         fmt = request.args.get('format')
@@ -257,7 +259,7 @@ def financial_report():
 
         return render_template('admin/financial-report.html',
                                from_date=from_date, to_date=to_date,
-                               inc=inc, bs=bs, appr=appr, cf=cf)
+                               inc=inc, bs=bs, appr=appr, cf=cf, shares=shares)
     except Exception as e:
         flash(f'Error generating financial report: {str(e)}', 'danger')
         return redirect(url_for('reports.reports_list'))

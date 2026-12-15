@@ -187,7 +187,7 @@
     <!-- ── SURPLUS APPROPRIATION ────────────────────────────────────── -->
     <div class="card">
         <div class="card-header bg-warning">
-            <h5 class="mb-0">Surplus Appropriation (Bye-laws Section 10)</h5>
+            <h5 class="mb-0">Surplus Appropriation</h5>
         </div>
         <div class="card-body">
             {% if inc.net_surplus > 0 %}
@@ -200,17 +200,17 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr><td>Dividend to members (50%)</td>
+                    <tr><td>Dividend to members ({{ '%g'|format(shares.dividend_pct) }}%)</td>
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.dividend) }}</td></tr>
-                    <tr><td>Statutory reserve (30%)</td>
+                    <tr><td>Statutory reserve ({{ '%g'|format(shares.reserve_pct) }}%)</td>
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.reserve) }}</td></tr>
-                    <tr><td>Honorarium (10%)</td>
+                    <tr><td>Honorarium ({{ '%g'|format(shares.honorarium_pct) }}%)</td>
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.honorarium) }}</td></tr>
-                    <tr><td>Other appropriations (10%)</td>
+                    <tr><td>Other appropriations ({{ '%g'|format(shares.other_pct) }}%)</td>
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(appr.other) }}</td></tr>
                 </tbody>
             </table>
-            <p class="small text-muted mt-2 mb-0">Projected appropriation of the period's net surplus per bye-law rates.</p>
+            <p class="small text-muted mt-2 mb-0">Projected appropriation of the period's net surplus using the percentages in Settings.</p>
             {% else %}
             <p class="text-muted mb-0">No net surplus in this period to appropriate.</p>
             {% endif %}

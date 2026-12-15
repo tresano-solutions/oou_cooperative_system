@@ -262,10 +262,10 @@ def cash_flow(db, from_date, to_date):
     }
 
 
-def surplus_appropriation(net_surplus, dividend_pct=50, reserve_pct=30,
-                          honorarium_pct=10, other_pct=10):
-    """Appropriate an ACTUAL net surplus per bye-law percentages.
-    Returns zeros when there is no surplus to distribute."""
+def surplus_appropriation(net_surplus, dividend_pct, reserve_pct,
+                          honorarium_pct, other_pct):
+    """Appropriate an ACTUAL net surplus by the cooperative's percentages
+    (coop_rules.surplus_shares). Returns zeros when there is no surplus."""
     base = net_surplus if net_surplus > 0 else 0.0
     return {
         'dividend':   round(base * dividend_pct / 100, 2),

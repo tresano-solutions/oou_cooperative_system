@@ -21,6 +21,7 @@ from ledger import (get_accounts, trial_balance, backfill_from_transactions,
                     get_default_cash_account, get_cash_bank_accounts,
                     get_postable_cash_accounts)
 from voucher_service import post_voucher, bank_accounts as voucher_bank_accounts, postable_accounts
+from coop_rules import surplus_shares
 
 accounting = Blueprint('accounting', __name__, url_prefix='/accounting')
 
@@ -661,16 +662,15 @@ def dividends():
     today = datetime.now()
     from_date = request.args.get('from_date', today.replace(month=1, day=1).strftime('%Y-%m-%d'))
     to_date   = request.args.get('to_date', today.strftime('%Y-%m-%d'))
-    rates = {
-        'dividend_pct':    _pct(request.args, 'dividend_pct', 50),
-        'reserve_pct':     _pct(request.args, 'reserve_pct', 25),
-        'honorarium_pct':  _pct(request.args, 'honorarium_pct', 10),
-        'other_pct':       _pct(request.args, 'other_pct', 15),
-        'patronage_split': _pct(request.args, 'patronage_split', 0),
-    }
+    rates = {name: _pct(request.args, name, value)
+             for name, value in surplus_shares(db).items()}
+    rates['patronage_split'] = _pct(request.args, 'patronage_split', 0)
     sched = None
     if request.args.get('preview'):
-        sched = compute_dividend_schedule(db, from_date, to_date, **rates)
+        try:
+            sched = compute_dividend_schedule(db, from_date, to_date, **rates)
+        except ValueError as e:
+            flash(str(e), 'warning')
     declarations = db.execute(
         'SELECT * FROM dividend_declarations ORDER BY declared_at DESC'
     ).fetchall()
@@ -688,12 +688,10 @@ def declare_dividend():
     try:
         from_date = request.form['from_date']
         to_date   = request.form['to_date']
+        shares = {name: _pct(request.form, name, value)
+                  for name, value in surplus_shares(db).items()}
         decl_id = declare_dividends(
-            db, from_date, to_date,
-            dividend_pct=_pct(request.form, 'dividend_pct', 50),
-            reserve_pct=_pct(request.form, 'reserve_pct', 25),
-            honorarium_pct=_pct(request.form, 'honorarium_pct', 10),
-            other_pct=_pct(request.form, 'other_pct', 15),
+            db, from_date, to_date, **shares,
             patronage_split=_pct(request.form, 'patronage_split', 0),
             declared_by=current_user.id,
         )

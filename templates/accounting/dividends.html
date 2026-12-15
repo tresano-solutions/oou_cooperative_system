@@ -23,15 +23,15 @@
                 <div class="col-md-2"><label class="form-label small mb-0">To</label>
                     <input type="date" name="to_date" value="{{ to_date }}" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Dividend %</label>
-                    <input type="number" step="0.1" name="dividend_pct" value="{{ dividend_pct }}" class="form-control form-control-sm"></div>
+                    <input type="number" step="0.1" name="dividend_pct" value="{{ '%g'|format(dividend_pct) }}" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Reserve %</label>
-                    <input type="number" step="0.1" name="reserve_pct" value="{{ reserve_pct }}" class="form-control form-control-sm"></div>
+                    <input type="number" step="0.1" name="reserve_pct" value="{{ '%g'|format(reserve_pct) }}" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Honorarium %</label>
-                    <input type="number" step="0.1" name="honorarium_pct" value="{{ honorarium_pct }}" class="form-control form-control-sm"></div>
+                    <input type="number" step="0.1" name="honorarium_pct" value="{{ '%g'|format(honorarium_pct) }}" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><label class="form-label small mb-0">Other %</label>
-                    <input type="number" step="0.1" name="other_pct" value="{{ other_pct }}" class="form-control form-control-sm"></div>
+                    <input type="number" step="0.1" name="other_pct" value="{{ '%g'|format(other_pct) }}" class="form-control form-control-sm"></div>
                 <div class="col-md-3"><label class="form-label small mb-0">Patronage split % <small class="text-muted">(of dividend, by loan interest)</small></label>
-                    <input type="number" step="0.1" name="patronage_split" value="{{ patronage_split }}" class="form-control form-control-sm"></div>
+                    <input type="number" step="0.1" name="patronage_split" value="{{ '%g'|format(patronage_split) }}" class="form-control form-control-sm"></div>
                 <div class="col-md-2"><button class="btn btn-primary btn-sm"><i class="fas fa-calculator"></i> Compute</button></div>
             </form>
         </div>
@@ -62,11 +62,11 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="from_date" value="{{ from_date }}">
                     <input type="hidden" name="to_date" value="{{ to_date }}">
-                    <input type="hidden" name="dividend_pct" value="{{ dividend_pct }}">
-                    <input type="hidden" name="reserve_pct" value="{{ reserve_pct }}">
-                    <input type="hidden" name="honorarium_pct" value="{{ honorarium_pct }}">
-                    <input type="hidden" name="other_pct" value="{{ other_pct }}">
-                    <input type="hidden" name="patronage_split" value="{{ patronage_split }}">
+                    <input type="hidden" name="dividend_pct" value="{{ '%g'|format(dividend_pct) }}">
+                    <input type="hidden" name="reserve_pct" value="{{ '%g'|format(reserve_pct) }}">
+                    <input type="hidden" name="honorarium_pct" value="{{ '%g'|format(honorarium_pct) }}">
+                    <input type="hidden" name="other_pct" value="{{ '%g'|format(other_pct) }}">
+                    <input type="hidden" name="patronage_split" value="{{ '%g'|format(patronage_split) }}">
                     {% if can('accounting.admin') %}
                     <button type="submit" class="btn btn-success">
                         <i class="fas fa-check-circle"></i> Declare &amp; credit members ({{ cur_symbol() }}{{ "{:,.2f}".format(sched.allocated) }})

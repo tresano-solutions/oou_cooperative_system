@@ -405,8 +405,29 @@
                                 <div class="mb-3">
                                     <label class="form-label">Dividend Rate (% of surplus)</label>
                                     <input type="number" class="form-control" name="dividend_rate" 
-                                           value="{{ settings.dividend_rate|default(50) }}" min="0" max="100">
-                                    <small class="text-muted">Bye-laws 10.2: Minimum 50% of net surplus</small>
+                                           value="{{ settings.dividend_rate|default(50) }}" min="0" max="100" step="any">
+                                    <small class="text-muted">Share of the year's net surplus paid to members.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="surplus_reserve_pct">Statutory Reserve (% of surplus)</label>
+                                    <input type="number" class="form-control" id="surplus_reserve_pct" name="surplus_reserve_pct"
+                                           value="{{ settings.surplus_reserve_pct|default(25) }}" min="0" max="100" step="any">
+                                    <small class="text-muted">Use the minimum your cooperative law requires, or more.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="surplus_honorarium_pct">Honorarium (% of surplus)</label>
+                                    <input type="number" class="form-control" id="surplus_honorarium_pct" name="surplus_honorarium_pct"
+                                           value="{{ settings.surplus_honorarium_pct|default(10) }}" min="0" max="100" step="any">
+                                    <small class="text-muted">Set aside for officers. Payments are still recorded under Honorarium.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label" for="surplus_other_pct">Other Appropriations (% of surplus)</label>
+                                    <input type="number" class="form-control" id="surplus_other_pct" name="surplus_other_pct"
+                                           value="{{ settings.surplus_other_pct|default(15) }}" min="0" max="100" step="any">
+                                    <small class="text-muted">These four cannot exceed 100%. Any remainder stays in accumulated surplus.</small>
                                 </div>
                             </div>
                         </div>

@@ -35,6 +35,19 @@ RULES = {
     'insurance_rate':        (1,     0, 100),
     'guarantors_required':   (2,     0, None),
     'dividend_rate':         (50,    0, 100),
+    # How the year's surplus is shared out, with dividend_rate. Together they
+    # may not exceed 100; anything left over stays in accumulated surplus.
+    'surplus_reserve_pct':    (25,   0, 100),
+    'surplus_honorarium_pct': (10,   0, 100),
+    'surplus_other_pct':      (15,   0, 100),
+}
+
+# dividend schedule argument -> setting
+SURPLUS_SHARES = {
+    'dividend_pct':   'dividend_rate',
+    'reserve_pct':    'surplus_reserve_pct',
+    'honorarium_pct': 'surplus_honorarium_pct',
+    'other_pct':      'surplus_other_pct',
 }
 
 
@@ -102,7 +115,21 @@ def late_fee(amount, on_date, db=None) -> float:
     return round(amount * (current.late_fee_percent / 100), 2)
 
 
-def validate_settings(values):
+def surplus_shares(db=None) -> dict:
+    """The cooperative's split of net surplus, as percentages."""
+    current = rules(db)
+    return {name: getattr(current, key) for name, key in SURPLUS_SHARES.items()}
+
+
+def check_surplus_shares(shares):
+    if any(not math.isfinite(v) or v < 0 for v in shares.values()):
+        raise ValueError('Surplus percentages cannot be negative.')
+    total = sum(shares.values())
+    if total > 100.000001:
+        raise ValueError(f'The surplus percentages add up to {total:g}%. They cannot exceed 100%.')
+
+
+def validate_settings(values, current=None):
     for key, (_default, low, high) in RULES.items():
         raw = values.get(key)
         if raw is None or str(raw).strip() == '':
@@ -117,6 +144,11 @@ def validate_settings(values):
             raise ValueError(f'The {label} must be {limit}.')
         if key in ('savings_due_day', 'min_membership_months') and value != int(value):
             raise ValueError(f'The {label} must be a whole number.')
+
+    if any(str(values.get(key) or '').strip() for key in SURPLUS_SHARES.values()):
+        check_surplus_shares({
+            name: float(str(values.get(key) or '').strip() or getattr(current or rules(), key))
+            for name, key in SURPLUS_SHARES.items()})
 
 
 def init_app(app):
