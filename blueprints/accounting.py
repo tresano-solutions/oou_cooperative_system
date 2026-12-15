@@ -710,6 +710,25 @@ def declare_dividend():
         return redirect(url_for('accounting.dividends'))
 
 
+@accounting.route('/dividends/<int:decl_id>/cancel', methods=['POST'])
+@login_required
+@role_required('admin')
+def cancel_dividend(decl_id):
+    from dividends import cancel_declaration
+    db = get_db()
+    reason = request.form.get('reason', '').strip()
+    try:
+        note = cancel_declaration(db, decl_id, reason, cancelled_by=current_user.id)
+        audit(db, 'CANCEL_DIVIDEND', 'accounting',
+              f'Cancelled dividend declaration #{decl_id}: {reason}')
+        db.commit()
+        flash(f'Dividend cancelled. {note or ""}'.strip(), 'success')
+    except Exception as e:
+        db.rollback()
+        flash(str(e), 'danger')
+    return redirect(url_for('accounting.dividend_detail', decl_id=decl_id))
+
+
 @accounting.route('/dividends/<int:decl_id>')
 @login_required
 @role_required('admin', 'treasurer')

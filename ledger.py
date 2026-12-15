@@ -839,7 +839,6 @@ REVERSAL_GUIDANCE = {
     'ctas_exit':         'Reopen it from the CTAS exceptions page.',
     'loan_disbursement': 'Correct it from the loan record.',
     'loans':             'Correct it from the loan record.',
-    'dividend':          'Cancel the declaration from the dividends page.',
     'payments':          'Correct it from the payment record.',
     'savings':           'This came from the historical backfill, which links to a '
                          'member rather than one savings row, so it cannot be undone here.',
@@ -1074,7 +1073,19 @@ def _reverse_loan_fee_refund(db, e, loan_id):
     return (f"{cur_symbol()}{amt:,.2f} refund undone; the loan is owed the fee again.")
 
 
+def _reverse_dividend(db, e, decl_id):
+    """Undo a dividend declaration: take the credits back from the members."""
+    from dividends import reverse_declaration_records
+    reversal = db.execute(
+        'SELECT reversal_reason, created_by FROM journal_entries WHERE reversal_of = ? '
+        'ORDER BY id DESC LIMIT 1', (e['id'],)).fetchone()
+    return reverse_declaration_records(
+        db, decl_id, (reversal['reversal_reason'] if reversal else None) or 'Reversed from the journal',
+        reversal['created_by'] if reversal else None)
+
+
 REVERSAL_HANDLERS = {
+    'dividend':        _reverse_dividend,
     'savings_deposit': _reverse_savings_deposit,
     # An adjustment is a savings row like any other, so the deposit handler
     # undoes it correctly -- including a negative one, which it flips back.

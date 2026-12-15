@@ -350,12 +350,13 @@ PERMISSIONS = [
         'label': 'Change the chart of accounts and declare dividends',
         'group': 'Accounting',
         'description': 'Add or disable accounts, set the default cash account, lock the books '
-                       'and declare dividends.',
+                       'and declare or cancel dividends.',
         'default_roles': ('admin',),
         'endpoints': ('accounting.add_account', 'accounting.set_default_cash_account',
                       'accounting.toggle_account', 'accounting.toggle_cash_account',
                       'accounting.reclassify_savings_bank_account',
-                      'accounting.declare_dividend', 'accounting.backfill',
+                      'accounting.declare_dividend', 'accounting.cancel_dividend',
+                      'accounting.backfill',
                       'accounting.set_lock_date'),
     },
 

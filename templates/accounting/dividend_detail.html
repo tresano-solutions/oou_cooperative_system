@@ -14,6 +14,13 @@
         </div>
     </div>
 
+    {% if decl.status == 'cancelled' %}
+    <div class="alert alert-secondary">
+        <strong>Cancelled</strong>{% if decl.cancelled_at %} {{ decl.cancelled_at|string|truncate(19, True, '') }}{% endif %}.
+        The dividend credits were taken back from the members and the ledger entry reversed.
+        {% if decl.cancel_reason %}<br>Reason: {{ decl.cancel_reason }}{% endif %}
+    </div>
+    {% endif %}
     <div class="row">
         <div class="col-md-4">
             <div class="card mb-4">
@@ -32,6 +39,22 @@
                     {% endif %}
                 </div>
             </div>
+            {% if decl.status != 'cancelled' and can('accounting.admin') %}
+            <div class="card mb-4 border-danger">
+                <div class="card-header text-danger"><h6 class="mb-0">Cancel this declaration</h6></div>
+                <div class="card-body">
+                    <p class="small text-muted">Takes the dividend back from every member's savings and reverses the ledger entry. Nothing is deleted: both stay on record. It cannot be done if a member has since taken out the money.</p>
+                    <form method="post" action="{{ url_for('accounting.cancel_dividend', decl_id=decl.id) }}"
+                          onsubmit="return confirm('Cancel this dividend and take it back from {{ allocs|length }} members?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <label class="form-label small" for="cancel_reason">Reason (kept on the record)</label>
+                        <input class="form-control mb-2" id="cancel_reason" name="reason" required maxlength="300"
+                               placeholder="e.g. declared for the wrong period">
+                        <button class="btn btn-outline-danger btn-sm"><i class="fas fa-ban"></i> Cancel dividend</button>
+                    </form>
+                </div>
+            </div>
+            {% endif %}
         </div>
         <div class="col-md-8">
             <div class="card">

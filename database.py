@@ -2316,6 +2316,9 @@ def init_db():
     '''))
     _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_declaration ON dividend_allocations(declaration_id)')
     _exec_ignore(db, 'CREATE INDEX IF NOT EXISTS idx_div_alloc_member ON dividend_allocations(member_id)')
+    _add_col(db, 'dividend_declarations', 'cancel_reason', 'TEXT')
+    _add_col(db, 'dividend_declarations', 'cancelled_at', 'TIMESTAMP')
+    _add_col(db, 'dividend_declarations', 'cancelled_by', 'INTEGER')
 
     # Seed the default cooperative chart of accounts (idempotent)
     default_accounts = [

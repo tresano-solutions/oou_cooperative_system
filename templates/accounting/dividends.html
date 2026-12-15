@@ -116,7 +116,7 @@
         <div class="card-body p-0">
             {% if declarations %}
             <table class="table mb-0">
-                <thead class="table-light"><tr><th>Period</th><th class="text-end">Net surplus</th><th class="text-end">Dividend pool</th><th class="text-end">Reserve</th><th>Declared</th><th></th></tr></thead>
+                <thead class="table-light"><tr><th>Period</th><th class="text-end">Net surplus</th><th class="text-end">Dividend pool</th><th class="text-end">Reserve</th><th>Declared</th><th>Status</th><th></th></tr></thead>
                 <tbody>
                     {% for d in declarations %}
                     <tr>
@@ -125,6 +125,7 @@
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.dividend_pool) }}</td>
                         <td class="text-end">{{ cur_symbol() }}{{ "{:,.2f}".format(d.reserve_amount) }}</td>
                         <td class="small text-muted">{{ d.declared_at|string|truncate(19, True, '') }}</td>
+                        <td>{% if d.status == 'cancelled' %}<span class="badge bg-secondary">Cancelled</span>{% else %}<span class="badge bg-success">Declared</span>{% endif %}</td>
                         <td class="text-end"><a href="{{ url_for('accounting.dividend_detail', decl_id=d.id) }}" class="btn btn-sm btn-outline-primary">View</a></td>
                     </tr>
                     {% endfor %}

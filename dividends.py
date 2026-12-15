@@ -32,6 +32,77 @@ def overlapping_declaration(db, from_date, to_date):
         (str(to_date)[:10], str(from_date)[:10])).fetchone()
 
 
+def reverse_declaration_records(db, decl_id, reason, cancelled_by=None):
+    """Take back what a declaration did to the members: each dividend credit is
+    reversed (a compensating row, nothing deleted) and the declaration is marked
+    cancelled. The ledger entry is reversed by the caller (see cancel_declaration).
+
+    Refuses rather than half-undo: if any credit cannot be found, or a member no
+    longer holds enough savings to give the dividend back (they have since taken
+    a payout), nothing is changed. Does NOT commit."""
+    from ledger import _reverse_savings_deposit
+    from utils import member_savings_balance
+    decl = db.execute('SELECT * FROM dividend_declarations WHERE id = ?', (decl_id,)).fetchone()
+    if not decl:
+        raise ValueError('Dividend declaration not found.')
+    if (decl['status'] or 'declared') == 'cancelled':
+        raise ValueError('This declaration has already been cancelled.')
+
+    notes = f"Dividend for {decl['period_from']} to {decl['period_to']}"
+    credits, short = [], []
+    for alloc in db.execute(
+            'SELECT da.member_id, da.total, m.member_number FROM dividend_allocations da '
+            'JOIN members m ON m.id = da.member_id WHERE da.declaration_id = ? AND da.total > 0',
+            (decl_id,)).fetchall():
+        row = db.execute(
+            "SELECT id, amount FROM savings WHERE member_id = ? AND payment_type = 'dividend' "
+            "AND reversed_at IS NULL AND notes = ? ORDER BY id DESC",
+            (alloc['member_id'], notes)).fetchall()
+        match = next((r for r in row if abs(float(r['amount']) - float(alloc['total'])) < 0.005), None)
+        if not match:
+            raise ValueError(
+                f"The dividend credit for member {alloc['member_number']} cannot be found "
+                f"(already reversed, or changed since it was declared), so nothing was cancelled.")
+        credits.append((alloc, match))
+        if member_savings_balance(db, alloc['member_id']) + 0.005 < float(alloc['total']):
+            short.append(alloc['member_number'])
+    if short:
+        shown = ', '.join(short[:8]) + (f' and {len(short) - 8} more' if len(short) > 8 else '')
+        raise ValueError(
+            f"Cannot cancel: member(s) {shown} no longer hold enough savings to give the dividend "
+            f"back (they have taken a payout since). Correct those accounts first. Nothing was changed.")
+
+    for _alloc, match in credits:
+        _reverse_savings_deposit(db, {}, match['id'])
+    db.execute("UPDATE dividend_declarations SET status = 'cancelled', cancel_reason = ?, "
+               "cancelled_at = ?, cancelled_by = ? WHERE id = ?",
+               (reason, datetime.now(), cancelled_by, decl_id))
+    total = sum(float(a['total']) for a, _ in credits)
+    return f"Dividend credits taken back from {len(credits)} member(s), {total:,.2f} in all."
+
+
+def cancel_declaration(db, decl_id, reason, cancelled_by=None):
+    """Cancel a declared dividend: reverse the ledger entry and take the credits back
+    from the members, in the caller's transaction. A reason is required and kept.
+    Returns a short note. Does NOT commit."""
+    from ledger import reverse_journal_entry
+    reason = (reason or '').strip()
+    if not reason:
+        raise ValueError('Give a reason for cancelling this dividend — it is kept on the record.')
+    decl = db.execute('SELECT * FROM dividend_declarations WHERE id = ?', (decl_id,)).fetchone()
+    if not decl:
+        raise ValueError('Dividend declaration not found.')
+    if (decl['status'] or 'declared') == 'cancelled':
+        raise ValueError('This declaration has already been cancelled.')
+    if decl['journal_entry_id']:
+        # Reversing the entry runs the 'dividend' undo handler, which calls
+        # reverse_declaration_records, so the books and the members move together.
+        _entry, note = reverse_journal_entry(db, decl['journal_entry_id'],
+                                             created_by=cancelled_by, reason=reason)
+        return note
+    return reverse_declaration_records(db, decl_id, reason, cancelled_by)
+
+
 def compute_dividend_schedule(db, from_date, to_date, dividend_pct=None,
                               reserve_pct=None, honorarium_pct=None, other_pct=None,
                               patronage_split=0):
@@ -160,7 +231,7 @@ def declare_dividends(db, from_date, to_date, dividend_pct=None, reserve_pct=Non
                      receipt_number, notes, date)
                 VALUES (?, ?, ?, 'dividend', 'dividend', ?, ?, ?)
             ''', (a['member_id'], a['total'], f"DIV-{year}",
-                  f"DIV/{year}/{a['member_id']}",
+                  f"DIV/{year}/{decl_id}/{a['member_id']}",
                   f"Dividend for {from_date} to {to_date}", datetime.now()))
             db.execute('UPDATE members SET total_savings = total_savings + ? WHERE id = ?',
                        (a['total'], a['member_id']))
