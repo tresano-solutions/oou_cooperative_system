@@ -172,21 +172,62 @@ class AssetControlTests(unittest.TestCase):
         return self.client.post(f'/asset-schemes/orders/{order_id}/confirm-receipt-officer',
                                 data={'confirmation_note': note})
 
-    def test_officer_confirmation_waits_for_the_member_to_have_a_chance(self):
-        order_id = self.make_order('ready_for_receipt', dispatched_at=datetime.now() - timedelta(hours=5))
+    def test_officer_confirms_the_hand_over_straight_away_and_the_loan_starts(self):
+        order_id = self.make_order('ready_for_receipt', dispatched_at=datetime.now())
         with patch.dict(os.environ, {'ENFORCE_SEGREGATION_OF_DUTIES': '0'}):
-            self.confirm_for_member(order_id)
+            self.login('treasurer')
+            self.client.post(f'/asset-schemes/orders/{order_id}/confirm-receipt-officer', data={})   # no note needed
+        order = self.order(order_id)
+        self.assertEqual(order['status'], 'received')
+        self.assertIsNotNone(order['linked_loan_id'])
+        self.assertEqual(self.journals('asset_scheme', order_id), 1)
+        page = self.client.get('/loans').text                             # visible in the loan register
+        self.assertIn(f"<td>{order['linked_loan_id']}</td>", page)
+        self.assertIn('Asset Purchase', page)
+
+    def test_officer_can_confirm_hand_over_without_a_separate_dispatch_step(self):
+        order_id = self.make_order('procured', procured_at=datetime.now())
+        with patch.dict(os.environ, {'ENFORCE_SEGREGATION_OF_DUTIES': '0'}):
+            self.login('treasurer')
+            self.client.post(f'/asset-schemes/orders/{order_id}/confirm-receipt-officer', data={})
+        self.assertEqual(self.order(order_id)['status'], 'received')
+        self.assertIsNotNone(self.order(order_id)['linked_loan_id'])
+
+    def test_a_cooperative_can_still_require_a_wait(self):
+        order_id = self.make_order('ready_for_receipt', dispatched_at=datetime.now() - timedelta(hours=5))
+        with app.app_context():
+            db = get_db()
+            db.execute("DELETE FROM settings WHERE key='asset_officer_confirm_days'")
+            db.execute("INSERT INTO settings (key,value) VALUES ('asset_officer_confirm_days','3')")
+            db.commit()
+        try:
+            with patch.dict(os.environ, {'ENFORCE_SEGREGATION_OF_DUTIES': '0'}):
+                self.confirm_for_member(order_id)
             self.assertEqual(self.order(order_id)['status'], 'ready_for_receipt')
-            self.assertIsNone(self.order(order_id)['linked_loan_id'])
+        finally:
             with app.app_context():
-                get_db().execute('UPDATE asset_orders SET dispatched_at=? WHERE id=?',
-                                 (datetime.now() - timedelta(days=4), order_id))
+                get_db().execute("DELETE FROM settings WHERE key='asset_officer_confirm_days'")
                 get_db().commit()
-            self.confirm_for_member(order_id, note='too short')      # evidence note must be real
-            self.assertEqual(self.order(order_id)['status'], 'ready_for_receipt')
-            self.confirm_for_member(order_id)
-            self.assertEqual(self.order(order_id)['status'], 'received')
-            self.assertIsNotNone(self.order(order_id)['linked_loan_id'])
+
+    def test_member_can_opt_out_of_delivery_and_pay_no_fee(self):
+        order_id = self.make_order('awaiting_member_quote', stage='quote', accepted=False, delivery_fee=15000,
+                                   quote_valid_until=datetime.now() + timedelta(days=5))
+        self.login('member')
+        self.assertIn('I will collect the items myself', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+        self.client.post(f'/asset-schemes/orders/{order_id}/accept-quote', data={'accept_quote': '1', 'collect_myself': '1'})
+        order = self.order(order_id)
+        self.assertEqual(order['status'], 'submitted')
+        self.assertEqual((order['delivery_method'], order['delivery_fee'], order['delivery_fee_status']),
+                         ('pickup', 0, 'not_required'))
+        self.assertEqual(order['total_repayment'], 550000)              # the loan is unchanged
+        self.assertNotIn('Delivery fee', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+
+    def test_delivery_stays_the_default_when_the_member_does_not_opt_out(self):
+        order_id = self.make_order('awaiting_member_quote', stage='quote', accepted=False, delivery_fee=15000,
+                                   quote_valid_until=datetime.now() + timedelta(days=5))
+        self.login('member')
+        self.client.post(f'/asset-schemes/orders/{order_id}/accept-quote', data={'accept_quote': '1'})
+        self.assertEqual(self.order(order_id)['delivery_fee'], 15000)
 
     def test_officer_who_dispatched_cannot_also_confirm_for_the_member(self):
         order_id = self.make_order('ready_for_receipt', dispatched_at=datetime.now() - timedelta(days=10))
@@ -331,8 +372,7 @@ class AssetControlTests(unittest.TestCase):
         with patch.dict(os.environ, {'ENFORCE_SEGREGATION_OF_DUTIES': '0'}):
             self.login('treasurer')
             page = self.client.get(f'/asset-schemes/orders/{early}').text
-        self.assertIn('has not had long enough to confirm', page)
-        self.assertNotIn('Confirm receipt on member', page)
+        self.assertIn('Confirm hand-over and start the loan', page)
         self.login('member')
         self.assertIn('Changed your mind?', self.client.get(f'/asset-schemes/orders/{submitted}').text)
         self.assertNotIn('Changed your mind?', self.client.get(f'/asset-schemes/orders/{procured}').text)
@@ -587,6 +627,8 @@ class AssetControlTests(unittest.TestCase):
         self.act(order_id, action='procured', procurement_account=self.cash_account, procurement_reference='X')
         self.assertEqual(self.order(order_id)['status'], 'approved_for_procurement')   # nothing to buy
         self.assertIn('Record payment to member', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+        self.assertNotIn('Transfer reference</', self.client.get(f'/asset-schemes/orders/{order_id}').text)
+        pay['cash_reference'] = ''                                          # handed over in cash: no reference
         self.act(order_id, **pay)
         self.act(order_id, **pay)                                           # a second click pays once
         order = self.order(order_id)

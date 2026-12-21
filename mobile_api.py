@@ -53,6 +53,7 @@ from asset_requests import (AssetRequestError, check_item, check_terms, clean_pr
                             create_request, unlisted_product)
 from asset_schemes import (CANCELLABLE_BEFORE_PURCHASE, clean_text, finance_terms, member_can_cancel, quote_expired,
                            quote_expiry, schedule_snapshot)
+import asset_delivery
 from asset_documents import update_asset_documents
 from asset_notifications import notify_asset_member, notify_asset_roles
 from asset_documents import ensure_asset_documents
@@ -871,6 +872,7 @@ def _mobile_asset_order(db, order):
         'monthly_repayment': float(order['monthly_repayment'] or 0) if quoted else None,
         'delivery_fee': float(order['delivery_fee'] or 0) if quoted else None,
         'delivery_fee_status': order['delivery_fee_status'],
+        'delivery_method': order['delivery_method'] or 'delivery',
         'tenure_months': int(order['tenure_months'] or 0),
         'annual_interest_rate': float(order['annual_interest_rate'] or 0),
         'repayment_method': order['repayment_method'], 'quote_note': order['quote_note'] or '',
@@ -1033,6 +1035,8 @@ def mobile_assets_accept_quote(order_id):
     if accepted != 1:
         db.rollback()
         return _json_error('There is no final quote awaiting acceptance.', 409, 'quote_unavailable')
+    if data.get('collect_myself') is True:
+        asset_delivery.opt_out(db, order, g.user_id, g.username)
     invoice, delivery_order = ensure_asset_documents(db, order_id)
     db.execute('''INSERT INTO asset_order_events
         (order_id,stage,action,actor_id,actor_name,comment)

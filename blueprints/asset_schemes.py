@@ -18,6 +18,7 @@ from asset_requests import (AssetRequestError, check_item, clean_unlisted, unlis
                             read_income)
 from asset_documents import (document_rows, ensure_asset_documents, render_asset_pdf,
                              update_asset_documents)
+import asset_delivery
 from asset_fulfilment import activate_delivered_asset, pay_member
 from database import for_update, get_db, last_insert_id
 from email_service import run_in_background
@@ -169,8 +170,8 @@ def _officer_confirm_rules(db, order):
     wait = _setting_days(db, 'asset_officer_confirm_days', OFFICER_CONFIRM_WAIT_DAYS)
     available = dispatched + timedelta(days=wait) if dispatched else None
     if available and datetime.now() < available:
-        return available, (f'The member has not had long enough to confirm for themselves. An officer can confirm '
-                           f'on their behalf from {available:%d %b %Y}.')
+        return available, (f'This cooperative waits until {available:%d %b %Y} before an officer confirms delivery '
+                           f'for the member.')
     if lw.segregation_enforced(db):
         involved = db.execute("""SELECT 1 FROM asset_order_events WHERE order_id=? AND actor_id=?
             AND action IN ('procured','dispatched')""", (order['id'], current_user.id)).fetchone()
@@ -301,7 +302,7 @@ def order_detail(order_id):
         figures['max_price'] = figures['max_repayment'] * int(order['tenure_months']) / per_naira
     cash_allowed = db.execute('SELECT cash_option_enabled FROM asset_campaigns WHERE id=?',
                               (order['campaign_id'],)).fetchone()
-    officer_confirm_from, officer_confirm_block = ((None, '') if order['status'] != 'ready_for_receipt'
+    officer_confirm_from, officer_confirm_block = ((None, '') if order['status'] not in ('procured', 'ready_for_receipt')
                                                    else _officer_confirm_rules(db, order))
     appeal_files = db.execute('SELECT id,filename,uploaded_at FROM asset_appeal_files WHERE order_id=? ORDER BY id',
                               (order_id,)).fetchall()
@@ -1097,8 +1098,7 @@ def staff_action(order_id):
             reference = request.form.get('cash_reference', '').strip()
             if account not in {r['code'] for r in get_postable_cash_accounts(db)}:
                 raise ValueError('Select the bank or cash account the money was paid from.')
-            if not reference:
-                raise ValueError('Enter the payment reference.')
+            reference = reference or 'Cash paid to member'     # cash handed over has no transfer reference
             pay_member(db, order, account, reference, current_user.id, current_user.username)
         elif action == 'purchase_receipt':
             if order['fulfilment_route'] != 'cash' or order['status'] != 'received':
@@ -1381,6 +1381,8 @@ def accept_quote(order_id):
             WHERE id=? AND status='awaiting_member_quote'""", (datetime.now(), snapshot, order_id)).rowcount
         if accepted != 1:
             raise ValueError('This quote is no longer awaiting acceptance.')
+        if request.form.get('collect_myself') == '1':
+            asset_delivery.opt_out(db, order, current_user.id, current_user.username)
         invoice, delivery_order = ensure_asset_documents(db, order_id)
         _event(db, order_id, 'quote', 'accepted', 'Member accepted final selling price and repayment schedule')
         _event(db, order_id, 'documents', 'invoice_generated', invoice['invoice_number'])
@@ -1513,16 +1515,16 @@ def confirm_receipt_officer(order_id):
         _, blocked = _officer_confirm_rules(db, order)
         if blocked:
             raise ValueError(blocked)
-        note = request.form.get('confirmation_note', '').strip()
-        if len(note) < 10:
-            raise ValueError('Enter a delivery note or evidence reference (at least 10 characters) before '
-                             'confirming for the member.')
+        note = request.form.get('confirmation_note', '').strip() or 'Handed over to the member'
+        if order['status'] == 'procured':
+            asset_delivery.hand_over(db, order, current_user.id, current_user.username)
+            order = _order(db, order_id, lock=True)
         loan_id, loan_number = activate_delivered_asset(
             db, order, current_user.id, current_user.username, 'asset_scheme_officer',
-            f'Officer confirmed on behalf of member: {note}')
+            f'Officer confirmed the hand-over: {note}')
         updated = _order(db, order_id)
         notify_asset_member(db, updated, 'Delivery confirmed by cooperative officer',
-                            f'{current_user.username} confirmed delivery on your behalf. Loan {loan_number} is now active. Contact the cooperative immediately if you have not received the items.',
+                            f'{current_user.username} recorded that you have received your items. Loan {loan_number} is now active. Contact the cooperative immediately if you have not received them.',
                             'warning', _portal_url())
         notify_asset_roles(db, updated, ('admin', 'secretary', 'treasurer', 'exco'),
                            'Officer confirmed asset delivery',
@@ -1530,7 +1532,7 @@ def confirm_receipt_officer(order_id):
                            'warning', _portal_url())
         db.commit(); audit(db, 'ASSET_RECEIPT_CONFIRMED_BY_OFFICER', 'asset_schemes',
                            f'{order["order_number"]} -> {loan_number}; {note}')
-        flash('Delivery confirmed for the member. The asset loan is now active.', 'success')
+        flash('Hand-over recorded. The loan is now active and posted.', 'success')
     except Exception as exc:
         db.rollback(); flash(str(exc), 'danger')
     return redirect(url_for('asset_schemes.order_detail', order_id=order_id))

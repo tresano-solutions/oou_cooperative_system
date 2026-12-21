@@ -42,9 +42,10 @@ def delivery_dispatch_allowed(order):
 CANCELLABLE_BEFORE_PURCHASE = ('sourcing_quote', 'awaiting_member_quote', 'submitted', 'approved_for_procurement')
 CANCELLABLE_AFTER_PURCHASE = ('procured', 'ready_for_receipt')
 
-# An officer may confirm delivery for a member only after the items have been out for this long,
-# so the member has had a real chance to confirm for themselves.
-OFFICER_CONFIRM_WAIT_DAYS = 3
+# Days the items must have been out before an officer may confirm delivery for the member. None by
+# default: the officer who hands the items over confirms it. A cooperative can set
+# `asset_officer_confirm_days` to require a wait.
+OFFICER_CONFIRM_WAIT_DAYS = 0
 
 
 def quote_expiry(order):

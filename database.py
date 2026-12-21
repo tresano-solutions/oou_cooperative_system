@@ -925,6 +925,7 @@ def init_db():
     _add_col(db, 'asset_orders', 'quote_note', 'TEXT')
     _add_col(db, 'asset_orders', 'quoted_at', 'TIMESTAMP')
     _add_col(db, 'asset_orders', 'quote_accepted_at', 'TIMESTAMP')
+    _add_col(db, 'asset_orders', 'delivery_method', "TEXT DEFAULT 'delivery'")
     # What the member told us they earned last month, and what an officer confirmed.
     for column, kind in (('income_type', 'TEXT'), ('net_monthly_pay', 'REAL'), ('take_home_pay', 'REAL'),
                          ('deductions_included', 'INTEGER DEFAULT 0'), ('verified_net_pay', 'REAL'),
